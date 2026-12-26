@@ -5,10 +5,11 @@ import type { BetterAuthInstance } from "evlog/better-auth";
 import { createAuthMiddleware } from "evlog/better-auth";
 import { createFsDrain } from "evlog/fs";
 import { evlog } from "evlog/hono";
+import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { ENV } from "./env.server";
 import { globalErrorHandler, notFoundHandler } from "./error-handler";
-import { factory } from "./lib/factory";
+import type { AppEnv } from "./lib/factory";
 import { accessRoutes } from "./routes/access.route";
 import { bucketRoutes } from "./routes/bucket.route";
 import { collectionRoutes } from "./routes/collection.route";
@@ -38,7 +39,7 @@ const identifyUser = createAuthMiddleware(auth as BetterAuthInstance, {
 
 const allowedOrigins = getTrustedOrigins(ENV.CORS_ORIGIN);
 
-const app = factory.createApp();
+const app = new Hono<AppEnv>();
 
 app.use(
 	evlog({
@@ -61,8 +62,7 @@ app.use("*", async (c, next) => {
 
 app.on(["POST", "GET"], "/api/auth/*", async (c) => auth.handler(c.req.raw));
 
-const v1Routes = factory
-	.createApp()
+const v1Routes = new Hono<AppEnv>()
 	.route("/access", accessRoutes)
 	.route("/warehouses", warehouseRoutes)
 	.route("/products", productRoutes)
