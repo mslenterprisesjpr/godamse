@@ -15,8 +15,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-	title: "godamse",
-	description: "godamse",
+	title: "GodamSe — Warehouse, FIFO Stock & Field Sales",
+	description:
+		"Multi-warehouse inventory, strict FIFO batch tracking, daily bucket dispatch, GST-inclusive billing, udhar ledgers, and night settlements for beverage case distributors.",
 };
 
 export default function RootLayout({

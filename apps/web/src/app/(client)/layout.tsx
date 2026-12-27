@@ -7,9 +7,9 @@ type ClientLayoutProps = {
 
 export default function ClientLayout({ children }: ClientLayoutProps) {
 	return (
-		<div className="grid h-svh grid-rows-[auto_1fr]">
+		<div className="flex min-h-svh flex-col">
 			<Header />
-			{children}
+			<main className="flex-1">{children}</main>
 		</div>
 	);
 }

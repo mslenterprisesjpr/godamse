@@ -2,9 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
 	return {
-		name: "godamse",
-		short_name: "godamse",
-		description: "my pwa app",
+		name: "GodamSe",
+		short_name: "GodamSe",
+		description:
+			"Multi-warehouse FIFO inventory, field sales, udhar ledger, and night settlement app.",
 		start_url: "/",
 		display: "standalone",
 		background_color: "#ffffff",
