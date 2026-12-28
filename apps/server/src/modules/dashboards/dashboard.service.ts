@@ -42,6 +42,7 @@ type SalesStatsAgg = {
 	cogsPaise: number;
 	creditCollectedPaise: number;
 	grossProfitPaise: number;
+	igstPaise: number;
 	qtySold: number;
 	sgstPaise: number;
 	taxableRevenuePaise: number;
@@ -53,6 +54,7 @@ const EMPTY_STATS: SalesStatsAgg = {
 	totalRevenuePaise: 0,
 	cgstPaise: 0,
 	sgstPaise: 0,
+	igstPaise: 0,
 	cogsPaise: 0,
 	grossProfitPaise: 0,
 	qtySold: 0,
@@ -92,6 +94,7 @@ export const getOrgDashboard = async (
 					totalRevenuePaise: { $sum: "$totalRevenuePaise" },
 					cgstPaise: { $sum: "$cgstPaise" },
 					sgstPaise: { $sum: "$sgstPaise" },
+					igstPaise: { $sum: "$igstPaise" },
 					cogsPaise: { $sum: "$cogsPaise" },
 					grossProfitPaise: { $sum: "$grossProfitPaise" },
 					qtySold: { $sum: "$qtySold" },
@@ -161,6 +164,7 @@ export const getOrgDashboard = async (
 	let totalRevenuePaise = 0;
 	let cgstPaise = 0;
 	let sgstPaise = 0;
+	let igstPaise = 0;
 	let cogsPaise = 0;
 	let grossProfitPaise = 0;
 	let billCount = 0;
@@ -182,6 +186,7 @@ export const getOrgDashboard = async (
 		totalRevenuePaise += sales.totalRevenuePaise;
 		cgstPaise += sales.cgstPaise;
 		sgstPaise += sales.sgstPaise;
+		igstPaise += sales.igstPaise;
 		cogsPaise += sales.cogsPaise;
 		grossProfitPaise += sales.grossProfitPaise;
 		billCount += sales.billCount;
@@ -197,7 +202,7 @@ export const getOrgDashboard = async (
 			isActive: wh.isActive,
 			taxableRevenuePaise: sales.taxableRevenuePaise,
 			totalRevenuePaise: sales.totalRevenuePaise,
-			gstPaise: sales.cgstPaise + sales.sgstPaise,
+			gstPaise: sales.cgstPaise + sales.sgstPaise + sales.igstPaise,
 			cogsPaise: sales.cogsPaise,
 			grossProfitPaise: sales.grossProfitPaise,
 			expensesPaise: whExpenses,
@@ -216,7 +221,8 @@ export const getOrgDashboard = async (
 			totalRevenuePaise,
 			cgstPaise,
 			sgstPaise,
-			totalGstPaise: cgstPaise + sgstPaise,
+			igstPaise,
+			totalGstPaise: cgstPaise + sgstPaise + igstPaise,
 			cogsPaise,
 			grossProfitPaise,
 			expensesPaise: totalExpensesPaise,
@@ -279,6 +285,7 @@ export const getWarehouseDashboard = async (
 					totalRevenuePaise: { $sum: "$totalRevenuePaise" },
 					cgstPaise: { $sum: "$cgstPaise" },
 					sgstPaise: { $sum: "$sgstPaise" },
+					igstPaise: { $sum: "$igstPaise" },
 					cogsPaise: { $sum: "$cogsPaise" },
 					grossProfitPaise: { $sum: "$grossProfitPaise" },
 					qtySold: { $sum: "$qtySold" },
@@ -353,6 +360,8 @@ export const getWarehouseDashboard = async (
 			totalRevenuePaise: sales.totalRevenuePaise,
 			cgstPaise: sales.cgstPaise,
 			sgstPaise: sales.sgstPaise,
+			igstPaise: sales.igstPaise,
+			totalGstPaise: sales.cgstPaise + sales.sgstPaise + sales.igstPaise,
 			cogsPaise: sales.cogsPaise,
 			grossProfitPaise: sales.grossProfitPaise,
 			expensesPaise,

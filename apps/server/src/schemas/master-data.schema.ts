@@ -53,6 +53,7 @@ export const createProductSchema = z.object({
 	defaultSellingPricePaise: z.number().int().min(0).optional(),
 	cgstPercent: z.number().min(0).max(50).default(0),
 	sgstPercent: z.number().min(0).max(50).default(0),
+	igstPercent: z.number().min(0).max(100).default(0),
 });
 
 export const updateProductSchema = createProductSchema.partial().extend({

@@ -56,6 +56,7 @@ const EMPTY_FORM = {
 	defaultSellingPriceRupees: "",
 	cgstPercent: "0",
 	sgstPercent: "0",
+	igstPercent: "0",
 };
 
 const getErrorMessage = (error: unknown): string =>
@@ -64,12 +65,20 @@ const getErrorMessage = (error: unknown): string =>
 const hasPrice = (value: number | null | undefined): value is number =>
 	typeof value === "number";
 
+const formatProductGstLabel = (product: ProductRecord): string => {
+	const total = product.cgstPercent + product.sgstPercent;
+	const igst = product.igstPercent ?? 0;
+	const base = `${total}% (${product.cgstPercent}+${product.sgstPercent})`;
+	return igst > 0 ? `${base} / I:${igst}%` : base;
+};
+
 const buildProductBase = (form: typeof EMPTY_FORM) => ({
 	name: form.name.trim(),
 	sku: form.sku.trim().toUpperCase(),
 	packUnit: form.packUnit.trim() || "case",
 	cgstPercent: Number(form.cgstPercent) || 0,
 	sgstPercent: Number(form.sgstPercent) || 0,
+	igstPercent: Number(form.igstPercent) || 0,
 });
 
 const parseOptionalNumber = (value: string): number | undefined => {
@@ -117,6 +126,7 @@ export default function ProductsView() {
 				: "",
 			cgstPercent: String(record.cgstPercent),
 			sgstPercent: String(record.sgstPercent),
+			igstPercent: String(record.igstPercent ?? 0),
 		});
 		setIsDialogOpen(true);
 	};
@@ -227,7 +237,7 @@ export default function ProductsView() {
 									<TableHead>SKU</TableHead>
 									<TableHead>Pack Display (1 pack)</TableHead>
 									<TableHead>Ref. Price (incl. GST)</TableHead>
-									<TableHead>GST (CGST+SGST)</TableHead>
+									<TableHead>GST (C+S / IGST)</TableHead>
 									<TableHead>Status</TableHead>
 									<TableHead className="text-right">Actions</TableHead>
 								</TableRow>
@@ -258,10 +268,7 @@ export default function ProductsView() {
 													? formatPaiseToINR(product.defaultSellingPricePaise)
 													: "—"}
 											</TableCell>
-											<TableCell>
-												{product.cgstPercent + product.sgstPercent}% (
-												{product.cgstPercent}+{product.sgstPercent})
-											</TableCell>
+											<TableCell>{formatProductGstLabel(product)}</TableCell>
 											<TableCell>
 												<Badge
 													variant={product.isActive ? "default" : "secondary"}
@@ -373,7 +380,7 @@ export default function ProductsView() {
 								/>
 							</div>
 						</div>
-						<div className="grid gap-4 sm:grid-cols-3">
+						<div className="grid gap-4 sm:grid-cols-2">
 							<div className="space-y-2">
 								<Label htmlFor="prod-price">Ref. Price (₹)</Label>
 								<Input
@@ -392,7 +399,24 @@ export default function ProductsView() {
 								/>
 							</div>
 							<div className="space-y-2">
-								<Label htmlFor="prod-cgst">CGST %</Label>
+								<Label htmlFor="prod-igst">IGST % (Inter-state)</Label>
+								<Input
+									id="prod-igst"
+									max={100}
+									min={0}
+									onChange={(e) =>
+										setForm({ ...form, igstPercent: e.target.value })
+									}
+									placeholder="0 = auto (CGST+SGST)"
+									step="0.01"
+									type="number"
+									value={form.igstPercent}
+								/>
+							</div>
+						</div>
+						<div className="grid gap-4 sm:grid-cols-2">
+							<div className="space-y-2">
+								<Label htmlFor="prod-cgst">CGST % (Intra-state)</Label>
 								<Input
 									id="prod-cgst"
 									max={50}
@@ -406,7 +430,7 @@ export default function ProductsView() {
 								/>
 							</div>
 							<div className="space-y-2">
-								<Label htmlFor="prod-sgst">SGST %</Label>
+								<Label htmlFor="prod-sgst">SGST % (Intra-state)</Label>
 								<Input
 									id="prod-sgst"
 									max={50}
@@ -420,6 +444,10 @@ export default function ProductsView() {
 								/>
 							</div>
 						</div>
+						<p className="text-muted-foreground text-xs">
+							Intra-state bills charge CGST + SGST. Inter-state bills charge
+							only IGST (falls back to CGST + SGST if IGST is 0).
+						</p>
 						<DialogFooter>
 							<Button
 								onClick={() => setIsDialogOpen(false)}

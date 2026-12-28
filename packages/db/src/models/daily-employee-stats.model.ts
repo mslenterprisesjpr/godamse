@@ -15,6 +15,7 @@ const dailyEmployeeStatsSchema = new Schema(
 		totalRevenuePaise: { type: Number, required: true, default: 0 },
 		cgstPaise: { type: Number, required: true, default: 0 },
 		sgstPaise: { type: Number, required: true, default: 0 },
+		igstPaise: { type: Number, required: true, default: 0 },
 		cogsPaise: { type: Number, required: true, default: 0 },
 		grossProfitPaise: { type: Number, required: true, default: 0 },
 		qtySold: { type: Number, required: true, default: 0 },

@@ -7,8 +7,14 @@ import { ENV } from "../../env.server";
 const BILL_TOKEN_BYTES = 18;
 const NON_DIGITS_REGEX = /\D/gu;
 
+export type GstType = "INTRA_STATE" | "INTER_STATE";
+
 export type ReverseGstBreakdown = {
+	appliedCgstPercent: number;
+	appliedIgstPercent: number;
+	appliedSgstPercent: number;
 	cgstPaise: number;
+	igstPaise: number;
 	sgstPaise: number;
 	taxablePaise: number;
 	totalGstPaise: number;
@@ -17,15 +23,46 @@ export type ReverseGstBreakdown = {
 export const computeReverseGstLine = (
 	lineTotalPaise: number,
 	cgstPercent: number,
-	sgstPercent: number
+	sgstPercent: number,
+	igstPercent = 0,
+	gstType: GstType = "INTRA_STATE"
 ): ReverseGstBreakdown => {
+	if (gstType === "INTER_STATE") {
+		const effectiveIgstPercent =
+			igstPercent > 0 ? igstPercent : cgstPercent + sgstPercent;
+		const taxablePaise = Math.round(
+			lineTotalPaise / (1 + effectiveIgstPercent / 100)
+		);
+		const totalGstPaise = lineTotalPaise - taxablePaise;
+
+		return {
+			taxablePaise,
+			totalGstPaise,
+			cgstPaise: 0,
+			sgstPaise: 0,
+			igstPaise: totalGstPaise,
+			appliedCgstPercent: 0,
+			appliedSgstPercent: 0,
+			appliedIgstPercent: effectiveIgstPercent,
+		};
+	}
+
 	const totalGstPercent = cgstPercent + sgstPercent;
 	const taxablePaise = Math.round(lineTotalPaise / (1 + totalGstPercent / 100));
 	const totalGstPaise = lineTotalPaise - taxablePaise;
 	const cgstPaise = Math.floor(totalGstPaise / 2);
 	const sgstPaise = totalGstPaise - cgstPaise;
 
-	return { taxablePaise, totalGstPaise, cgstPaise, sgstPaise };
+	return {
+		taxablePaise,
+		totalGstPaise,
+		cgstPaise,
+		sgstPaise,
+		igstPaise: 0,
+		appliedCgstPercent: cgstPercent,
+		appliedSgstPercent: sgstPercent,
+		appliedIgstPercent: 0,
+	};
 };
 
 export const generateBillToken = (): string =>

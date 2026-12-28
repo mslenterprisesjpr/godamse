@@ -7,6 +7,7 @@ export type ProductRecord = {
 	cgstPercent: number;
 	createdAt: string;
 	defaultSellingPricePaise?: number | null;
+	igstPercent?: number;
 	isActive: boolean;
 	name: string;
 	orgId: string;
@@ -21,6 +22,7 @@ export type ProductRecord = {
 export type CreateProductPayload = {
 	cgstPercent: number;
 	defaultSellingPricePaise?: number;
+	igstPercent?: number;
 	name: string;
 	packUnit: string;
 	sgstPercent: number;

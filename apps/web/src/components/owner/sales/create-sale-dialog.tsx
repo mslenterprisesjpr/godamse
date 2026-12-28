@@ -30,6 +30,7 @@ import type { CustomerRecord } from "@/services/customer.service";
 import type {
 	BucketProductSummary,
 	EmployeeBucketRecord,
+	GstType,
 	SalePaymentMode,
 	SaleRecord,
 } from "@/services/sales.service";
@@ -59,9 +60,15 @@ const makeId = (): string => crypto.randomUUID();
 const getErrorMessage = (error: unknown): string =>
 	error instanceof ApiClientError ? error.message : "Something went wrong";
 
+const GST_TYPE_LABELS: Record<GstType, string> = {
+	INTRA_STATE: "Intra-state (CGST + SGST)",
+	INTER_STATE: "Inter-state (IGST)",
+};
+
 const computeLinePreview = (
 	line: SaleLineDraft,
-	productMap: Map<string, BucketProductSummary>
+	productMap: Map<string, BucketProductSummary>,
+	gstType: GstType
 ) => {
 	const qty = Number(line.qty);
 	const price = Number(line.priceRupees);
@@ -75,16 +82,37 @@ const computeLinePreview = (
 			price >= 0
 		)
 	) {
-		return { taxablePaise: 0, cgstPaise: 0, sgstPaise: 0, totalPaise: 0 };
+		return {
+			taxablePaise: 0,
+			cgstPaise: 0,
+			sgstPaise: 0,
+			igstPaise: 0,
+			totalPaise: 0,
+		};
 	}
 
 	const totalPaise = qty * rupeesToPaise(price);
+	if (gstType === "INTER_STATE") {
+		const productIgst = product.igstPercent ?? 0;
+		const effectiveIgst =
+			productIgst > 0 ? productIgst : product.cgstPercent + product.sgstPercent;
+		const taxablePaise = Math.round(totalPaise / (1 + effectiveIgst / 100));
+		const igstPaise = totalPaise - taxablePaise;
+		return {
+			taxablePaise,
+			cgstPaise: 0,
+			sgstPaise: 0,
+			igstPaise,
+			totalPaise,
+		};
+	}
+
 	const gstPercent = product.cgstPercent + product.sgstPercent;
 	const taxablePaise = Math.round(totalPaise / (1 + gstPercent / 100));
 	const totalGst = totalPaise - taxablePaise;
 	const cgstPaise = Math.floor(totalGst / 2);
 	const sgstPaise = totalGst - cgstPaise;
-	return { taxablePaise, cgstPaise, sgstPaise, totalPaise };
+	return { taxablePaise, cgstPaise, sgstPaise, igstPaise: 0, totalPaise };
 };
 
 const buildInitialPrice = (product?: BucketProductSummary): string => {
@@ -216,6 +244,7 @@ export function CreateSaleDialog({
 
 	const [clientRequestId, setClientRequestId] = useState(makeId);
 	const [customerId, setCustomerId] = useState("__none__");
+	const [gstType, setGstType] = useState<GstType>("INTRA_STATE");
 	const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
 	const [lines, setLines] = useState<SaleLineDraft[]>([
 		{ id: makeId(), productId: "", qty: "1", priceRupees: "" },
@@ -234,15 +263,22 @@ export function CreateSaleDialog({
 
 	const totals = lines.reduce(
 		(acc, line) => {
-			const preview = computeLinePreview(line, productMap);
+			const preview = computeLinePreview(line, productMap, gstType);
 			return {
 				taxablePaise: acc.taxablePaise + preview.taxablePaise,
 				cgstPaise: acc.cgstPaise + preview.cgstPaise,
 				sgstPaise: acc.sgstPaise + preview.sgstPaise,
+				igstPaise: acc.igstPaise + preview.igstPaise,
 				totalPaise: acc.totalPaise + preview.totalPaise,
 			};
 		},
-		{ taxablePaise: 0, cgstPaise: 0, sgstPaise: 0, totalPaise: 0 }
+		{
+			taxablePaise: 0,
+			cgstPaise: 0,
+			sgstPaise: 0,
+			igstPaise: 0,
+			totalPaise: 0,
+		}
 	);
 
 	const paymentSumPaise = payments.reduce((sum, entry) => {
@@ -254,6 +290,7 @@ export function CreateSaleDialog({
 	const resetAndClose = () => {
 		setClientRequestId(makeId());
 		setCustomerId("__none__");
+		setGstType("INTRA_STATE");
 		setLines([{ id: makeId(), productId: "", qty: "1", priceRupees: "" }]);
 		setPayments([{ id: makeId(), mode: "CASH", amountRupees: "" }]);
 		setNote("");
@@ -318,6 +355,7 @@ export function CreateSaleDialog({
 			const response = await createSaleMutation.mutateAsync({
 				bucketId: bucket._id,
 				customerId: resolvedCustomerId,
+				gstType,
 				items,
 				payments: finalPayments,
 				note: note.trim() || undefined,
@@ -356,39 +394,66 @@ export function CreateSaleDialog({
 					</DialogHeader>
 
 					<form className="space-y-4" onSubmit={handleSubmit}>
-						<div className="space-y-2">
-							<div className="flex items-center justify-between gap-2">
-								<Label htmlFor="sale-cust">Customer / Shop</Label>
-								<Button
-									onClick={() => setIsQuickAddOpen(true)}
-									size="sm"
-									type="button"
-									variant="outline"
+						<div className="grid gap-4 sm:grid-cols-[1.4fr_1fr]">
+							<div className="space-y-2">
+								<div className="flex items-center justify-between gap-2">
+									<Label htmlFor="sale-cust">Customer / Shop</Label>
+									<Button
+										onClick={() => setIsQuickAddOpen(true)}
+										size="sm"
+										type="button"
+										variant="outline"
+									>
+										<UserPlusIcon className="mr-1.5 size-3.5" />
+										Add New Shop
+									</Button>
+								</div>
+								<Select
+									onValueChange={(value) => setCustomerId(value ?? "__none__")}
+									value={customerId}
 								>
-									<UserPlusIcon className="mr-1.5 size-3.5" />
-									Add New Shop
-								</Button>
-							</div>
-							<Select
-								onValueChange={(value) => setCustomerId(value ?? "__none__")}
-								value={customerId}
-							>
-								<SelectTrigger className="w-full" id="sale-cust">
-									<SelectValue placeholder="Walk-in / Cash Customer">
-										{selectedCustomerLabel}
-									</SelectValue>
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="__none__">
-										Walk-in / Cash Customer
-									</SelectItem>
-									{customers.map((cust) => (
-										<SelectItem key={cust._id} value={cust._id}>
-											{cust.shopName} ({cust.name})
+									<SelectTrigger className="w-full" id="sale-cust">
+										<SelectValue placeholder="Walk-in / Cash Customer">
+											{selectedCustomerLabel}
+										</SelectValue>
+									</SelectTrigger>
+									<SelectContent>
+										<SelectItem value="__none__">
+											Walk-in / Cash Customer
 										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
+										{customers.map((cust) => (
+											<SelectItem key={cust._id} value={cust._id}>
+												{cust.shopName} ({cust.name})
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							</div>
+							<div className="space-y-2">
+								<Label htmlFor="sale-gst-type">GST Type</Label>
+								<Select
+									onValueChange={(value) => {
+										setGstType(
+											value === "INTER_STATE" ? "INTER_STATE" : "INTRA_STATE"
+										);
+									}}
+									value={gstType}
+								>
+									<SelectTrigger className="w-full" id="sale-gst-type">
+										<SelectValue placeholder="Select GST type">
+											{GST_TYPE_LABELS[gstType]}
+										</SelectValue>
+									</SelectTrigger>
+									<SelectContent>
+										<SelectItem value="INTRA_STATE">
+											Intra-state (CGST + SGST)
+										</SelectItem>
+										<SelectItem value="INTER_STATE">
+											Inter-state (IGST)
+										</SelectItem>
+									</SelectContent>
+								</Select>
+							</div>
 						</div>
 
 						<div className="space-y-2">
@@ -421,7 +486,7 @@ export function CreateSaleDialog({
 								const label = product
 									? `${product.productName} (${product.qtyRemaining} ${product.packUnit} left)`
 									: undefined;
-								const preview = computeLinePreview(line, productMap);
+								const preview = computeLinePreview(line, productMap, gstType);
 
 								return (
 									<div
@@ -520,9 +585,10 @@ export function CreateSaleDialog({
 										{preview.totalPaise > 0 ? (
 											<p className="text-muted-foreground text-xs">
 												Line Total: {formatPaiseToINR(preview.totalPaise)} ·
-												Taxable: {formatPaiseToINR(preview.taxablePaise)} ·
-												CGST: {formatPaiseToINR(preview.cgstPaise)} · SGST:{" "}
-												{formatPaiseToINR(preview.sgstPaise)}
+												Taxable: {formatPaiseToINR(preview.taxablePaise)} ·{" "}
+												{gstType === "INTER_STATE"
+													? `IGST: ${formatPaiseToINR(preview.igstPaise)}`
+													: `CGST: ${formatPaiseToINR(preview.cgstPaise)} · SGST: ${formatPaiseToINR(preview.sgstPaise)}`}
 											</p>
 										) : null}
 									</div>
@@ -537,18 +603,29 @@ export function CreateSaleDialog({
 									{formatPaiseToINR(totals.taxablePaise)}
 								</p>
 							</div>
-							<div>
-								<p className="text-muted-foreground text-xs">CGST</p>
-								<p className="font-medium">
-									{formatPaiseToINR(totals.cgstPaise)}
-								</p>
-							</div>
-							<div>
-								<p className="text-muted-foreground text-xs">SGST</p>
-								<p className="font-medium">
-									{formatPaiseToINR(totals.sgstPaise)}
-								</p>
-							</div>
+							{gstType === "INTER_STATE" ? (
+								<div className="sm:col-span-2">
+									<p className="text-muted-foreground text-xs">IGST</p>
+									<p className="font-medium">
+										{formatPaiseToINR(totals.igstPaise)}
+									</p>
+								</div>
+							) : (
+								<>
+									<div>
+										<p className="text-muted-foreground text-xs">CGST</p>
+										<p className="font-medium">
+											{formatPaiseToINR(totals.cgstPaise)}
+										</p>
+									</div>
+									<div>
+										<p className="text-muted-foreground text-xs">SGST</p>
+										<p className="font-medium">
+											{formatPaiseToINR(totals.sgstPaise)}
+										</p>
+									</div>
+								</>
+							)}
 							<div>
 								<p className="text-muted-foreground text-xs">Grand Total</p>
 								<p className="text-base font-bold">

@@ -11,6 +11,8 @@ export const SALE_PAYMENT_MODES = [
 	"WAREHOUSE_UPI",
 ] as const;
 
+export const GST_TYPES = ["INTRA_STATE", "INTER_STATE"] as const;
+
 const saleBatchAllocationSchema = new Schema(
 	{
 		bucketItemId: { type: String, required: true },
@@ -34,9 +36,11 @@ const saleItemSchema = new Schema(
 		lineTotalPaise: { type: Number, required: true, min: 0 },
 		cgstPercent: { type: Number, required: true, default: 0 },
 		sgstPercent: { type: Number, required: true, default: 0 },
+		igstPercent: { type: Number, required: true, default: 0 },
 		taxablePaise: { type: Number, required: true, min: 0 },
 		cgstPaise: { type: Number, required: true, min: 0 },
 		sgstPaise: { type: Number, required: true, min: 0 },
+		igstPaise: { type: Number, required: true, min: 0, default: 0 },
 		cogsPaise: { type: Number, required: true, min: 0 },
 		grossProfitPaise: { type: Number, required: true },
 		batchAllocations: {
@@ -76,9 +80,16 @@ const saleSchema = new Schema(
 		soldAt: { type: Date, required: true, default: Date.now },
 		items: { type: [saleItemSchema], required: true, default: [] },
 		payments: { type: [salePaymentSchema], required: true, default: [] },
+		gstType: {
+			type: String,
+			enum: GST_TYPES,
+			required: true,
+			default: "INTRA_STATE",
+		},
 		taxableAmountPaise: { type: Number, required: true, min: 0 },
 		cgstPaise: { type: Number, required: true, min: 0 },
 		sgstPaise: { type: Number, required: true, min: 0 },
+		igstPaise: { type: Number, required: true, min: 0, default: 0 },
 		totalAmountPaise: { type: Number, required: true, min: 0 },
 		cogsPaise: { type: Number, required: true, min: 0 },
 		grossProfitPaise: { type: Number, required: true },

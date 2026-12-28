@@ -17,6 +17,7 @@ const bucketItemSchema = new Schema(
 		unitsPerPack: { type: Number, default: null },
 		cgstPercent: { type: Number, required: true, default: 0 },
 		sgstPercent: { type: Number, required: true, default: 0 },
+		igstPercent: { type: Number, required: true, default: 0 },
 		defaultSellingPricePaise: { type: Number, default: null },
 		sourceBatchId: { type: String, ref: "StockBatch", required: true },
 		unitCostPaise: { type: Number, required: true, min: 0 },

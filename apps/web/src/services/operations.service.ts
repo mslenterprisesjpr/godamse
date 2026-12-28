@@ -82,6 +82,7 @@ export type OrgDashboardResponse = {
 		companyLossPaise: number;
 		expensesPaise: number;
 		grossProfitPaise: number;
+		igstPaise?: number;
 		marketUdharPaise: number;
 		netProfitPaise: number;
 		openBucketsCount: number;
@@ -124,6 +125,7 @@ export type WarehouseDashboardResponse = {
 		creditCollectedPaise: number;
 		expensesPaise: number;
 		grossProfitPaise: number;
+		igstPaise?: number;
 		marketUdharPaise: number;
 		netProfitPaise: number;
 		qtyDamaged: number;
@@ -133,6 +135,7 @@ export type WarehouseDashboardResponse = {
 		stockQtyRemaining: number;
 		stockValuePaise: number;
 		taxableRevenuePaise: number;
+		totalGstPaise?: number;
 		totalRevenuePaise: number;
 	};
 	openBucketsCount: number;

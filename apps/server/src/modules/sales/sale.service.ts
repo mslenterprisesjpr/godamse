@@ -29,6 +29,7 @@ const isDuplicateKeyError = (error: unknown): boolean =>
 type BucketItemSlice = {
 	_id: string;
 	cgstPercent: number;
+	igstPercent?: number;
 	packUnit: string;
 	productId: string;
 	productName: string;
@@ -125,7 +126,8 @@ const allocateSingleSaleLine = (
 	bucketItems: BucketItemSlice[],
 	availableByIndex: Array<{ remaining: number }>,
 	soldIncByIndex: Map<number, number>,
-	reqLine: CreateSaleInput["items"][number]
+	reqLine: CreateSaleInput["items"][number],
+	gstType: CreateSaleInput["gstType"]
 ) => {
 	const candidateIndices = getSortedCandidateIndices(
 		bucketItems,
@@ -184,7 +186,9 @@ const allocateSingleSaleLine = (
 	const gst = computeReverseGstLine(
 		lineTotalPaise,
 		templateItem.cgstPercent,
-		templateItem.sgstPercent
+		templateItem.sgstPercent,
+		templateItem.igstPercent ?? 0,
+		gstType
 	);
 
 	return {
@@ -197,11 +201,13 @@ const allocateSingleSaleLine = (
 		qty: reqLine.qty,
 		sellingPricePaise: reqLine.sellingPricePaise,
 		lineTotalPaise,
-		cgstPercent: templateItem.cgstPercent,
-		sgstPercent: templateItem.sgstPercent,
+		cgstPercent: gst.appliedCgstPercent,
+		sgstPercent: gst.appliedSgstPercent,
+		igstPercent: gst.appliedIgstPercent,
 		taxablePaise: gst.taxablePaise,
 		cgstPaise: gst.cgstPaise,
 		sgstPaise: gst.sgstPaise,
+		igstPaise: gst.igstPaise,
 		cogsPaise: lineCogsPaise,
 		grossProfitPaise: gst.taxablePaise - lineCogsPaise,
 		batchAllocations,
@@ -210,7 +216,8 @@ const allocateSingleSaleLine = (
 
 const allocateSaleItemsFromBucket = (
 	bucketItems: BucketItemSlice[],
-	requestedItems: CreateSaleInput["items"]
+	requestedItems: CreateSaleInput["items"],
+	gstType: CreateSaleInput["gstType"]
 ) => {
 	const availableByIndex = bucketItems.map((item) => ({
 		remaining:
@@ -225,6 +232,7 @@ const allocateSaleItemsFromBucket = (
 	let taxableAmountPaise = 0;
 	let cgstPaise = 0;
 	let sgstPaise = 0;
+	let igstPaise = 0;
 	let totalAmountPaise = 0;
 	let cogsPaise = 0;
 	let totalQty = 0;
@@ -234,11 +242,13 @@ const allocateSaleItemsFromBucket = (
 			bucketItems,
 			availableByIndex,
 			soldIncByIndex,
-			reqLine
+			reqLine,
+			gstType
 		);
 		taxableAmountPaise += lineItem.taxablePaise;
 		cgstPaise += lineItem.cgstPaise;
 		sgstPaise += lineItem.sgstPaise;
+		igstPaise += lineItem.igstPaise;
 		totalAmountPaise += lineItem.lineTotalPaise;
 		cogsPaise += lineItem.cogsPaise;
 		totalQty += lineItem.qty;
@@ -252,6 +262,7 @@ const allocateSaleItemsFromBucket = (
 			taxableAmountPaise,
 			cgstPaise,
 			sgstPaise,
+			igstPaise,
 			totalAmountPaise,
 			cogsPaise,
 			grossProfitPaise: taxableAmountPaise - cogsPaise,
@@ -379,7 +390,8 @@ const runCreateSaleTx = async (
 
 	const { saleItems, soldIncByIndex, totals } = allocateSaleItemsFromBucket(
 		bucket.items as BucketItemSlice[],
-		input.items
+		input.items,
+		input.gstType
 	);
 
 	if (paymentSplit.totalPaidPaise !== totals.totalAmountPaise) {
@@ -424,9 +436,11 @@ const runCreateSaleTx = async (
 				soldAt: now,
 				items: saleItems,
 				payments: input.payments,
+				gstType: input.gstType,
 				taxableAmountPaise: totals.taxableAmountPaise,
 				cgstPaise: totals.cgstPaise,
 				sgstPaise: totals.sgstPaise,
+				igstPaise: totals.igstPaise,
 				totalAmountPaise: totals.totalAmountPaise,
 				cogsPaise: totals.cogsPaise,
 				grossProfitPaise: totals.grossProfitPaise,
@@ -473,6 +487,7 @@ const runCreateSaleTx = async (
 				totalRevenuePaise: totals.totalAmountPaise,
 				cgstPaise: totals.cgstPaise,
 				sgstPaise: totals.sgstPaise,
+				igstPaise: totals.igstPaise,
 				cogsPaise: totals.cogsPaise,
 				grossProfitPaise: totals.grossProfitPaise,
 				qtySold: totals.totalQty,
@@ -626,14 +641,18 @@ export const getPublicInvoiceByToken = async (billToken: string) => {
 			lineTotalPaise: item.lineTotalPaise,
 			cgstPercent: item.cgstPercent,
 			sgstPercent: item.sgstPercent,
+			igstPercent: item.igstPercent ?? 0,
 			taxablePaise: item.taxablePaise,
 			cgstPaise: item.cgstPaise,
 			sgstPaise: item.sgstPaise,
+			igstPaise: item.igstPaise ?? 0,
 		})),
 		payments: sale.payments,
+		gstType: sale.gstType ?? "INTRA_STATE",
 		taxableAmountPaise: sale.taxableAmountPaise,
 		cgstPaise: sale.cgstPaise,
 		sgstPaise: sale.sgstPaise,
+		igstPaise: sale.igstPaise ?? 0,
 		totalAmountPaise: sale.totalAmountPaise,
 		creditPaise: sale.creditPaise,
 		note: sale.note ?? null,

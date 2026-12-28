@@ -52,6 +52,7 @@ const summarizeBucketItems = (
 		defaultSellingPricePaise?: number | null;
 		cgstPercent: number;
 		sgstPercent: number;
+		igstPercent?: number;
 	}>
 ) => {
 	const byProduct = new Map<
@@ -59,6 +60,7 @@ const summarizeBucketItems = (
 		{
 			cgstPercent: number;
 			defaultSellingPricePaise: number | null;
+			igstPercent: number;
 			packUnit: string;
 			productId: string;
 			productName: string;
@@ -100,6 +102,7 @@ const summarizeBucketItems = (
 				unitsPerPack: item.unitsPerPack ?? null,
 				cgstPercent: item.cgstPercent,
 				sgstPercent: item.sgstPercent,
+				igstPercent: item.igstPercent ?? 0,
 				defaultSellingPricePaise: item.defaultSellingPricePaise ?? null,
 				qtyDispatched: item.qtyDispatched,
 				qtySold: item.qtySold,
@@ -245,6 +248,7 @@ const runDispatchBucketTx = async (
 		_id: string;
 		cgstPercent: number;
 		defaultSellingPricePaise: number | null;
+		igstPercent: number;
 		packUnit: string;
 		productId: string;
 		productName: string;
@@ -305,6 +309,7 @@ const runDispatchBucketTx = async (
 				unitsPerPack: product.unitsPerPack ?? null,
 				cgstPercent: product.cgstPercent,
 				sgstPercent: product.sgstPercent,
+				igstPercent: product.igstPercent ?? 0,
 				defaultSellingPricePaise: product.defaultSellingPricePaise ?? null,
 				sourceBatchId: slice.batchId,
 				unitCostPaise: slice.unitCostPaise,

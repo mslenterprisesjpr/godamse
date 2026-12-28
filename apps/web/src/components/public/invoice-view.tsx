@@ -147,7 +147,10 @@ export default function InvoiceView({ billToken }: InvoiceViewProps) {
 										{formatPaiseToINR(item.sellingPricePaise)}
 									</TableCell>
 									<TableCell className="text-right">
-										{item.cgstPercent + item.sgstPercent}%
+										{item.cgstPercent +
+											item.sgstPercent +
+											(item.igstPercent ?? 0)}
+										%
 									</TableCell>
 									<TableCell className="text-right font-medium">
 										{formatPaiseToINR(item.lineTotalPaise)}
@@ -162,14 +165,24 @@ export default function InvoiceView({ billToken }: InvoiceViewProps) {
 							<span className="text-muted-foreground">Taxable Amount</span>
 							<span>{formatPaiseToINR(invoice.taxableAmountPaise)}</span>
 						</div>
-						<div className="flex justify-between">
-							<span className="text-muted-foreground">CGST</span>
-							<span>{formatPaiseToINR(invoice.cgstPaise)}</span>
-						</div>
-						<div className="flex justify-between">
-							<span className="text-muted-foreground">SGST</span>
-							<span>{formatPaiseToINR(invoice.sgstPaise)}</span>
-						</div>
+						{invoice.gstType === "INTER_STATE" ||
+						(invoice.igstPaise ?? 0) > 0 ? (
+							<div className="flex justify-between">
+								<span className="text-muted-foreground">IGST</span>
+								<span>{formatPaiseToINR(invoice.igstPaise ?? 0)}</span>
+							</div>
+						) : (
+							<>
+								<div className="flex justify-between">
+									<span className="text-muted-foreground">CGST</span>
+									<span>{formatPaiseToINR(invoice.cgstPaise)}</span>
+								</div>
+								<div className="flex justify-between">
+									<span className="text-muted-foreground">SGST</span>
+									<span>{formatPaiseToINR(invoice.sgstPaise)}</span>
+								</div>
+							</>
+						)}
 						<div className="flex justify-between border-t pt-2 text-base font-bold">
 							<span>Total (incl. GST)</span>
 							<span>{formatPaiseToINR(invoice.totalAmountPaise)}</span>

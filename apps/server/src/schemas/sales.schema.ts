@@ -1,5 +1,5 @@
 import { BUCKET_STATUSES } from "@godamse/db/models/employee-bucket.model";
-import { SALE_PAYMENT_MODES } from "@godamse/db/models/sale.model";
+import { GST_TYPES, SALE_PAYMENT_MODES } from "@godamse/db/models/sale.model";
 import { isValidDateKey } from "@godamse/utils";
 import { z } from "zod";
 
@@ -64,6 +64,7 @@ export const createSaleSchema = z
 	.object({
 		bucketId: z.string().trim().min(1, "Open bucket is required"),
 		customerId: z.string().trim().min(1).optional(),
+		gstType: z.enum(GST_TYPES).default("INTRA_STATE"),
 		items: z.array(saleItemInputSchema).min(1, "Add at least one product line"),
 		payments: z
 			.array(salePaymentInputSchema)

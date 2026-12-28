@@ -16,6 +16,7 @@ const productSchema = new Schema(
 		defaultSellingPricePaise: { type: Number, min: 0 },
 		cgstPercent: { type: Number, required: true, min: 0, max: 50, default: 0 },
 		sgstPercent: { type: Number, required: true, min: 0, max: 50, default: 0 },
+		igstPercent: { type: Number, required: true, min: 0, max: 100, default: 0 },
 		isActive: { type: Boolean, required: true, default: true },
 	},
 	{ collection: "products", timestamps: true }
