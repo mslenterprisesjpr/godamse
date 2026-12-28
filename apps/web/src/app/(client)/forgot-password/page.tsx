@@ -22,10 +22,12 @@ const forgotPasswordSchema = z.object({
 	email: z.email("Enter a valid email address"),
 });
 
-const getResetRedirectUrl = (): string =>
-	typeof window === "undefined"
-		? "/reset-password"
-		: new URL("/reset-password", window.location.origin).toString();
+const getResetRedirectUrl = (email: string): string => {
+	const path = `/reset-password?email=${encodeURIComponent(email)}`;
+	return typeof window === "undefined"
+		? path
+		: new URL(path, window.location.origin).toString();
+};
 
 export default function ForgotPasswordPage() {
 	const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
@@ -35,7 +37,7 @@ export default function ForgotPasswordPage() {
 		onSubmit: async ({ value }) => {
 			const { error } = await authClient.requestPasswordReset({
 				email: value.email,
-				redirectTo: getResetRedirectUrl(),
+				redirectTo: getResetRedirectUrl(value.email),
 			});
 
 			if (error) {

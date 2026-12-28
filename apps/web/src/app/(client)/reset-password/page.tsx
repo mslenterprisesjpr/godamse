@@ -18,7 +18,7 @@ import { Label } from "@godamse/ui/components/label";
 import { useForm } from "@tanstack/react-form";
 import { AlertCircleIcon, CheckCircle2Icon } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
@@ -36,8 +36,10 @@ const resetPasswordSchema = z
 	});
 
 function ResetPasswordContent() {
+	const router = useRouter();
 	const searchParams = useSearchParams();
 	const token = searchParams.get("token");
+	const email = searchParams.get("email")?.trim() ?? "";
 	const urlError = searchParams.get("error");
 	const [isSuccess, setIsSuccess] = useState(false);
 
@@ -60,6 +62,19 @@ function ResetPasswordContent() {
 			if (error) {
 				toast.error(error.message || "Could not reset password");
 				return;
+			}
+
+			if (email) {
+				const { error: signInError } = await authClient.signIn.email({
+					email,
+					password: value.newPassword,
+				});
+				if (!signInError) {
+					toast.success("Password updated and signed in");
+					router.push("/dashboard");
+					router.refresh();
+					return;
+				}
 			}
 
 			setIsSuccess(true);
