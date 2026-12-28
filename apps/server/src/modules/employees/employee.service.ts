@@ -3,7 +3,11 @@ import { mongoose } from "@godamse/db";
 import { Employee } from "@godamse/db/models/employee.model";
 import { EmployeeWarehouse } from "@godamse/db/models/employee-warehouse.model";
 import { Warehouse } from "@godamse/db/models/warehouse.model";
+import { generateId } from "@godamse/utils";
+import { hashPassword } from "better-auth/crypto";
 import { HTTPException } from "hono/http-exception";
+import { ENV } from "../../env.server";
+import { sendEmployeeCredentialsEmail } from "../../lib/email";
 import { escapeRegex } from "../../lib/regex";
 import type {
 	AssignEmployeeWarehouseInput,
@@ -13,6 +17,146 @@ import type {
 	TransferEmployeeInput,
 	UpdateEmployeeInput,
 } from "../../schemas/employee.schema";
+import { getMemberOrgRole } from "../access/access.service";
+
+const NON_DIGITS_REGEX = /\D/gu;
+
+const WAREHOUSE_ROLE_LABELS: Record<string, string> = {
+	MANAGER: "Manager",
+	SALESPERSON: "Sales Person",
+	DRIVER: "Driver",
+	WORKER: "Worker",
+};
+
+const normalizeWhatsappPhone = (phone?: string | null): string => {
+	if (!phone) {
+		return "";
+	}
+	const digits = phone.replace(NON_DIGITS_REGEX, "");
+	if (digits.length === 10) {
+		return `91${digits}`;
+	}
+	return digits;
+};
+
+const buildCredentialsSharePayload = (params: {
+	email: string;
+	employeeName: string;
+	organizationName: string;
+	password: string;
+	phone?: string | null;
+	roleLabel: string;
+	warehouseName?: string | null;
+}) => {
+	const loginUrl = `${ENV.CORS_ORIGIN}/login`;
+	const lines = [
+		`*${params.organizationName} — Login Details*`,
+		`Hi ${params.employeeName},`,
+		`Role: ${params.roleLabel}`,
+		params.warehouseName ? `Warehouse: ${params.warehouseName}` : null,
+		"",
+		`Login URL: ${loginUrl}`,
+		`Email: ${params.email}`,
+		`Password: ${params.password}`,
+		"",
+		"Please keep these details private. You can reset your password anytime from 'Forgot password?'.",
+	].filter((line): line is string => line !== null);
+
+	const shareText = lines.join("\n");
+	const phoneDigits = normalizeWhatsappPhone(params.phone);
+	const whatsappUrl = phoneDigits
+		? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(shareText)}`
+		: `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+	const mailSubject = `Your ${params.organizationName} login details — GodamSe`;
+	const mailtoUrl = `mailto:${encodeURIComponent(params.email)}?subject=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(shareText.replaceAll("*", ""))}`;
+
+	return {
+		loginUrl,
+		email: params.email,
+		password: params.password,
+		shareText,
+		whatsappUrl,
+		mailtoUrl,
+	};
+};
+
+const provisionStaffLoginInTx = async (
+	params: {
+		email: string;
+		name: string;
+		orgId: string;
+		orgRole: "admin" | "member";
+		passwordHash: string;
+	},
+	session: ClientSession
+): Promise<{ organizationName: string; userId: string }> => {
+	const { db } = mongoose.connection;
+	if (!db) {
+		throw new HTTPException(500, {
+			message: "Database connection unavailable",
+		});
+	}
+
+	const existingUser = await db
+		.collection("user")
+		.findOne({ email: params.email }, { session, projection: { _id: 1 } });
+	if (existingUser) {
+		throw new HTTPException(409, {
+			message:
+				"An account with this email already exists. Invite them from Organizations & Invites or link an existing member.",
+		});
+	}
+
+	const orgDoc = await db
+		.collection("organization")
+		.findOne({ _id: params.orgId } as Record<string, unknown>, {
+			session,
+			projection: { name: 1 },
+		});
+	const organizationName =
+		orgDoc && typeof orgDoc.name === "string" ? orgDoc.name : "GodamSe";
+
+	const userId = generateId();
+	const now = new Date();
+
+	await db.collection("user").insertOne(
+		{
+			_id: userId,
+			name: params.name,
+			email: params.email,
+			emailVerified: true,
+			createdAt: now,
+			updatedAt: now,
+		} as Record<string, unknown>,
+		{ session }
+	);
+
+	await db.collection("account").insertOne(
+		{
+			_id: generateId(),
+			accountId: userId,
+			providerId: "credential",
+			userId,
+			password: params.passwordHash,
+			createdAt: now,
+			updatedAt: now,
+		} as Record<string, unknown>,
+		{ session }
+	);
+
+	await db.collection("member").insertOne(
+		{
+			_id: generateId(),
+			organizationId: params.orgId,
+			userId,
+			role: params.orgRole,
+			createdAt: now,
+		} as Record<string, unknown>,
+		{ session }
+	);
+
+	return { userId, organizationName };
+};
 
 const assertOrgMember = async (
 	orgId: string,
@@ -182,14 +326,48 @@ export const getEmployeeById = async (orgId: string, id: string) => {
 
 export const createEmployee = async (
 	orgId: string,
-	input: CreateEmployeeInput
+	input: CreateEmployeeInput,
+	actorUserId?: string
 ) => {
+	const { loginAccount } = input;
+	if (loginAccount?.orgRole === "admin") {
+		const actorRole = actorUserId
+			? await getMemberOrgRole(orgId, actorUserId)
+			: null;
+		if (actorRole !== "owner") {
+			throw new HTTPException(403, {
+				message: "Only an organization owner can grant Admin access",
+			});
+		}
+	}
+
+	const passwordHash = loginAccount
+		? await hashPassword(loginAccount.password)
+		: "";
+
 	const session = await mongoose.startSession();
 	try {
 		let createdId = "";
+		let organizationName = "GodamSe";
+		let warehouseName: string | null = null;
+
 		await session.withTransaction(async () => {
-			if (input.userId) {
-				await assertOrgMember(orgId, input.userId, session);
+			let linkedUserId = input.userId ?? null;
+
+			if (loginAccount) {
+				const provisioned = await provisionStaffLoginInTx(
+					{
+						orgId,
+						name: input.name,
+						email: loginAccount.email,
+						orgRole: loginAccount.orgRole,
+						passwordHash,
+					},
+					session
+				);
+				({ userId: linkedUserId, organizationName } = provisioned);
+			} else if (linkedUserId) {
+				await assertOrgMember(orgId, linkedUserId, session);
 			}
 
 			if (input.warehouseId) {
@@ -206,6 +384,7 @@ export const createEmployee = async (
 						message: "Active warehouse not found",
 					});
 				}
+				warehouseName = `${warehouse.name} (${warehouse.code})`;
 			}
 
 			const [employee] = await Employee.create(
@@ -214,7 +393,7 @@ export const createEmployee = async (
 						orgId,
 						name: input.name,
 						phone: input.phone,
-						userId: input.userId ?? null,
+						userId: linkedUserId,
 					},
 				],
 				{ session }
@@ -246,7 +425,52 @@ export const createEmployee = async (
 			}
 		});
 
-		return await getEmployeeById(orgId, createdId);
+		const created = await getEmployeeById(orgId, createdId);
+
+		if (!loginAccount) {
+			return created;
+		}
+
+		const roleLabel = input.warehouseId
+			? (WAREHOUSE_ROLE_LABELS[input.role] ?? input.role)
+			: "Member";
+		const shareBase = buildCredentialsSharePayload({
+			organizationName,
+			employeeName: input.name,
+			email: loginAccount.email,
+			password: loginAccount.password,
+			phone: input.phone,
+			roleLabel,
+			warehouseName,
+		});
+
+		let emailSent = false;
+		let emailError: string | null = null;
+		if (loginAccount.sendCredentialsEmail) {
+			try {
+				emailSent = await sendEmployeeCredentialsEmail({
+					organizationName,
+					employeeName: input.name,
+					email: loginAccount.email,
+					password: loginAccount.password,
+					loginUrl: shareBase.loginUrl,
+					roleLabel,
+					warehouseName,
+				});
+			} catch (error) {
+				emailError =
+					error instanceof Error ? error.message : "Failed to send email";
+			}
+		}
+
+		return {
+			...created,
+			credentialsShare: {
+				...shareBase,
+				emailSent,
+				emailError,
+			},
+		};
 	} finally {
 		await session.endSession();
 	}

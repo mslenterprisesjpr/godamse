@@ -9,6 +9,7 @@ export const WAREHOUSE_ROLES = [
 	"DRIVER",
 	"WORKER",
 ] as const;
+export const ORG_ASSIGNABLE_ROLES = ["member", "admin"] as const;
 export const STAFF_TABS = ["active", "past", "all"] as const;
 
 export const employeeIdParamSchema = z.object({
@@ -43,13 +44,31 @@ export const listWarehouseStaffQuerySchema = z.object({
 	tab: z.enum(STAFF_TABS).default("active"),
 });
 
-export const createEmployeeSchema = z.object({
-	name: z.string().trim().min(2, "Employee name is required"),
-	phone: z.string().trim().optional(),
-	userId: z.string().trim().min(1).nullable().optional(),
-	warehouseId: z.string().trim().min(1).optional(),
-	role: z.enum(WAREHOUSE_ROLES).default("WORKER"),
+export const createEmployeeLoginSchema = z.object({
+	email: z
+		.email("Enter a valid login email")
+		.transform((val) => val.toLowerCase()),
+	password: z
+		.string()
+		.min(8, "Password must be at least 8 characters")
+		.max(128, "Password must be at most 128 characters"),
+	orgRole: z.enum(ORG_ASSIGNABLE_ROLES).default("member"),
+	sendCredentialsEmail: z.boolean().default(true),
 });
+
+export const createEmployeeSchema = z
+	.object({
+		name: z.string().trim().min(2, "Employee name is required"),
+		phone: z.string().trim().optional(),
+		userId: z.string().trim().min(1).nullable().optional(),
+		loginAccount: createEmployeeLoginSchema.optional(),
+		warehouseId: z.string().trim().min(1).optional(),
+		role: z.enum(WAREHOUSE_ROLES).default("WORKER"),
+	})
+	.refine((data) => !(data.userId && data.loginAccount), {
+		message: "Choose either an existing member or create a new login account",
+		path: ["loginAccount"],
+	});
 
 export const updateEmployeeSchema = z.object({
 	name: z.string().trim().min(2).optional(),

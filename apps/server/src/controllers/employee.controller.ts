@@ -1,4 +1,9 @@
-import { getOrgId, requireOrg, requireOrgAdmin } from "../lib/auth-middleware";
+import {
+	getOrgId,
+	getUserId,
+	requireOrg,
+	requireOrgAdmin,
+} from "../lib/auth-middleware";
 import { factory } from "../lib/factory";
 import { apiCreated, apiPaginated, apiSuccess } from "../lib/response";
 import {
@@ -44,7 +49,8 @@ export const createEmployeeHandler = factory.defineHandler({
 	json: createEmployeeSchema,
 })(requireOrgAdmin, async (c, { json }) => {
 	const orgId = getOrgId(c);
-	const employee = await createEmployee(orgId, json);
+	const userId = getUserId(c);
+	const employee = await createEmployee(orgId, json, userId);
 	c.status(201);
 	return apiCreated(employee, "Employee created");
 });

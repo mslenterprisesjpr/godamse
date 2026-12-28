@@ -44,7 +44,14 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { EmployeeCredentialsDialog } from "@/components/owner/employees/employee-credentials-dialog";
+import type {
+	LoginMode,
+	MemberOption,
+} from "@/components/owner/employees/employee-login-fields";
+import { EmployeeLoginFields } from "@/components/owner/employees/employee-login-fields";
 import { ToggleActiveButton } from "@/components/owner/toggle-active-button";
+import { useAccess } from "@/hooks/use-access";
 import {
 	useAssignEmployee,
 	useCreateEmployee,
@@ -57,16 +64,26 @@ import { useWarehouses } from "@/hooks/use-warehouses";
 import { ApiClientError } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import type {
+	AssignableOrgRole,
+	EmployeeCredentialsShare,
 	EmployeeRecord,
 	WarehouseRole,
 } from "@/services/employee.service";
 
-const EMPTY_FORM = {
+type EmployeeForm = {
+	name: string;
+	phone: string;
+	userId: string;
+	warehouseId: string;
+	role: WarehouseRole;
+};
+
+const EMPTY_FORM: EmployeeForm = {
 	name: "",
 	phone: "",
 	userId: "",
 	warehouseId: "",
-	role: "WORKER" as WarehouseRole,
+	role: "WORKER",
 };
 
 const ROLE_LABELS: Record<WarehouseRole, string> = {
@@ -97,14 +114,6 @@ const getOptionalPhone = (user: unknown): string => {
 		return user.phone;
 	}
 	return "";
-};
-
-type MemberOption = {
-	email: string;
-	name: string;
-	phone: string;
-	role: string;
-	userId: string;
 };
 
 type EmployeeFormState = {
@@ -249,6 +258,110 @@ function EmployeeTableRow({
 	);
 }
 
+const buildCreateEmployeePayload = ({
+	form,
+	loginMode,
+	loginEmail,
+	loginPassword,
+	orgRole,
+	isOwner,
+	sendCredentialsEmail,
+}: {
+	form: EmployeeForm;
+	loginMode: LoginMode;
+	loginEmail: string;
+	loginPassword: string;
+	orgRole: AssignableOrgRole;
+	isOwner: boolean;
+	sendCredentialsEmail: boolean;
+}) => {
+	const userIdValue = form.userId.trim() || null;
+
+	return {
+		name: form.name.trim(),
+		phone: form.phone.trim() || undefined,
+		userId: loginMode === "existing" ? userIdValue : null,
+		loginAccount:
+			loginMode === "create"
+				? {
+						email: loginEmail.trim().toLowerCase(),
+						password: loginPassword,
+						orgRole: isOwner ? orgRole : ("member" as const),
+						sendCredentialsEmail,
+					}
+				: undefined,
+		warehouseId: form.warehouseId || undefined,
+		role: form.role,
+	};
+};
+
+type InitialWarehouseFieldsProps = {
+	warehouses: { _id: string; name: string; code: string }[];
+	warehouseId: string;
+	role: WarehouseRole;
+	selectedLabel: string | undefined;
+	onWarehouseChange: (warehouseId: string) => void;
+	onRoleChange: (role: WarehouseRole) => void;
+};
+
+function InitialWarehouseFields({
+	warehouses,
+	warehouseId,
+	role,
+	selectedLabel,
+	onWarehouseChange,
+	onRoleChange,
+}: InitialWarehouseFieldsProps) {
+	return (
+		<div className="grid gap-4 sm:grid-cols-2">
+			<div className="space-y-2">
+				<Label htmlFor="emp-wh">Initial Warehouse (optional)</Label>
+				<Select
+					onValueChange={(value) => {
+						onWarehouseChange(!value || value === "__none__" ? "" : value);
+					}}
+					value={warehouseId || "__none__"}
+				>
+					<SelectTrigger className="w-full" id="emp-wh">
+						<SelectValue placeholder="None">
+							{selectedLabel ?? "None"}
+						</SelectValue>
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="__none__">None</SelectItem>
+						{warehouses.map((wh) => (
+							<SelectItem key={wh._id} value={wh._id}>
+								{wh.name} ({wh.code})
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+			</div>
+			<div className="space-y-2">
+				<Label htmlFor="emp-role">Warehouse Role</Label>
+				<Select
+					onValueChange={(value) => {
+						onRoleChange(parseWarehouseRole(value));
+					}}
+					value={role}
+				>
+					<SelectTrigger className="w-full" id="emp-role">
+						<SelectValue placeholder="Select role">
+							{ROLE_LABELS[role]}
+						</SelectValue>
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="WORKER">Worker</SelectItem>
+						<SelectItem value="DRIVER">Driver</SelectItem>
+						<SelectItem value="SALESPERSON">Sales Person</SelectItem>
+						<SelectItem value="MANAGER">Manager</SelectItem>
+					</SelectContent>
+				</Select>
+			</div>
+		</div>
+	);
+}
+
 export default function EmployeesView() {
 	const [search, setSearch] = useState("");
 	const [includeInactive, setIncludeInactive] = useState(true);
@@ -256,6 +369,15 @@ export default function EmployeesView() {
 	const [isFormOpen, setIsFormOpen] = useState(false);
 	const [editing, setEditing] = useState<EmployeeRecord | null>(null);
 	const [form, setForm] = useState(EMPTY_FORM);
+	const [loginMode, setLoginMode] = useState<LoginMode>("create");
+	const [loginEmail, setLoginEmail] = useState("");
+	const [loginPassword, setLoginPassword] = useState("");
+	const [orgRole, setOrgRole] = useState<AssignableOrgRole>("member");
+	const [sendCredentialsEmail, setSendCredentialsEmail] = useState(true);
+	const [credentialsDialog, setCredentialsDialog] = useState<{
+		credentials: EmployeeCredentialsShare;
+		employeeName: string;
+	} | null>(null);
 
 	const [assignTarget, setAssignTarget] = useState<EmployeeRecord | null>(null);
 	const [assignWarehouseId, setAssignWarehouseId] = useState("");
@@ -273,7 +395,10 @@ export default function EmployeesView() {
 		includeInactive,
 		limit: 50,
 	});
-	const { data: activeOrg } = authClient.useActiveOrganization();
+	const { data: activeOrg, refetch: refetchActiveOrg } =
+		authClient.useActiveOrganization();
+	const { data: accessRes } = useAccess();
+	const isOwner = accessRes?.data.orgRole === "owner";
 	const memberOptions: MemberOption[] = (activeOrg?.members ?? []).map(
 		(member) => ({
 			userId: member.userId,
@@ -306,11 +431,17 @@ export default function EmployeesView() {
 	const openCreate = () => {
 		setEditing(null);
 		setForm(EMPTY_FORM);
+		setLoginMode("create");
+		setLoginEmail("");
+		setLoginPassword("");
+		setOrgRole("member");
+		setSendCredentialsEmail(true);
 		setIsFormOpen(true);
 	};
 
 	const openEdit = (record: EmployeeRecord) => {
 		setEditing(record);
+		setLoginMode("existing");
 		setForm({
 			name: record.name,
 			phone: record.phone ?? "",
@@ -353,17 +484,33 @@ export default function EmployeesView() {
 					},
 				});
 				toast.success("Employee updated");
-			} else {
-				await createMutation.mutateAsync({
-					name: form.name.trim(),
-					phone: form.phone.trim() || undefined,
-					userId: userIdValue,
-					warehouseId: form.warehouseId || undefined,
-					role: form.role,
+				setIsFormOpen(false);
+				return;
+			}
+
+			const response = await createMutation.mutateAsync(
+				buildCreateEmployeePayload({
+					form,
+					loginMode,
+					loginEmail,
+					loginPassword,
+					orgRole,
+					isOwner,
+					sendCredentialsEmail,
+				})
+			);
+
+			setIsFormOpen(false);
+			if (response.data.credentialsShare) {
+				await refetchActiveOrg();
+				setCredentialsDialog({
+					employeeName: response.data.name,
+					credentials: response.data.credentialsShare,
 				});
+				toast.success("Employee & login account created");
+			} else {
 				toast.success("Employee created");
 			}
-			setIsFormOpen(false);
 		} catch (error) {
 			toast.error(getErrorMessage(error));
 		}
@@ -536,44 +683,36 @@ export default function EmployeesView() {
 			</Card>
 
 			<Dialog onOpenChange={setIsFormOpen} open={isFormOpen}>
-				<DialogContent>
+				<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
 					<DialogHeader>
 						<DialogTitle>
 							{editing ? "Edit Employee" : "Add Employee"}
 						</DialogTitle>
 						<DialogDescription>
-							Select an org member to link login access and auto-fill details,
-							or leave as field worker only.
+							{editing
+								? "Update employee details or link an existing organization member."
+								: "Create employee profile, login account, org membership, and warehouse assignment in one step."}
 						</DialogDescription>
 					</DialogHeader>
 					<form className="space-y-4" onSubmit={handleSubmitForm}>
-						<div className="space-y-2">
-							<Label htmlFor="emp-userid">Link App Login (optional)</Label>
-							<Select
-								onValueChange={handleSelectMember}
-								value={form.userId || "__none__"}
-							>
-								<SelectTrigger className="w-full" id="emp-userid">
-									<SelectValue placeholder="No login (Field worker only)">
-										{selectedMemberLabel}
-									</SelectValue>
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="__none__">
-										No login (Field worker only)
-									</SelectItem>
-									{memberOptions.map((member) => (
-										<SelectItem key={member.userId} value={member.userId}>
-											{member.name} ({member.email}) — {member.role}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-							<p className="text-muted-foreground text-xs">
-								To link a new login, invite them first from Organizations &
-								Invites.
-							</p>
-						</div>
+						<EmployeeLoginFields
+							isEditing={Boolean(editing)}
+							isOwner={isOwner}
+							loginEmail={loginEmail}
+							loginMode={loginMode}
+							loginPassword={loginPassword}
+							memberOptions={memberOptions}
+							onLoginEmailChange={setLoginEmail}
+							onLoginModeChange={setLoginMode}
+							onLoginPasswordChange={setLoginPassword}
+							onOrgRoleChange={setOrgRole}
+							onSelectMember={handleSelectMember}
+							onSendCredentialsEmailChange={setSendCredentialsEmail}
+							orgRole={orgRole}
+							selectedMemberLabel={selectedMemberLabel}
+							sendCredentialsEmail={sendCredentialsEmail}
+							userId={form.userId}
+						/>
 						<div className="grid gap-4 sm:grid-cols-2">
 							<div className="space-y-2">
 								<Label htmlFor="emp-name">Full Name</Label>
@@ -596,59 +735,16 @@ export default function EmployeesView() {
 							</div>
 						</div>
 						{editing ? null : (
-							<div className="grid gap-4 sm:grid-cols-2">
-								<div className="space-y-2">
-									<Label htmlFor="emp-wh">Initial Warehouse (optional)</Label>
-									<Select
-										onValueChange={(value) => {
-											setForm({
-												...form,
-												warehouseId:
-													!value || value === "__none__" ? "" : value,
-											});
-										}}
-										value={form.warehouseId || "__none__"}
-									>
-										<SelectTrigger className="w-full" id="emp-wh">
-											<SelectValue placeholder="None">
-												{selectedInitialWarehouseLabel ?? "None"}
-											</SelectValue>
-										</SelectTrigger>
-										<SelectContent>
-											<SelectItem value="__none__">None</SelectItem>
-											{warehouses.map((wh) => (
-												<SelectItem key={wh._id} value={wh._id}>
-													{wh.name} ({wh.code})
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
-								</div>
-								<div className="space-y-2">
-									<Label htmlFor="emp-role">Warehouse Role</Label>
-									<Select
-										onValueChange={(value) => {
-											setForm({
-												...form,
-												role: parseWarehouseRole(value),
-											});
-										}}
-										value={form.role}
-									>
-										<SelectTrigger className="w-full" id="emp-role">
-											<SelectValue placeholder="Select role">
-												{ROLE_LABELS[form.role]}
-											</SelectValue>
-										</SelectTrigger>
-										<SelectContent>
-											<SelectItem value="WORKER">Worker</SelectItem>
-											<SelectItem value="DRIVER">Driver</SelectItem>
-											<SelectItem value="SALESPERSON">Sales Person</SelectItem>
-											<SelectItem value="MANAGER">Manager</SelectItem>
-										</SelectContent>
-									</Select>
-								</div>
-							</div>
+							<InitialWarehouseFields
+								onRoleChange={(role) => setForm({ ...form, role })}
+								onWarehouseChange={(warehouseId) =>
+									setForm({ ...form, warehouseId })
+								}
+								role={form.role}
+								selectedLabel={selectedInitialWarehouseLabel}
+								warehouseId={form.warehouseId}
+								warehouses={warehouses}
+							/>
 						)}
 						<DialogFooter>
 							<Button
@@ -847,6 +943,11 @@ export default function EmployeesView() {
 					</form>
 				</DialogContent>
 			</Dialog>
+			<EmployeeCredentialsDialog
+				credentials={credentialsDialog?.credentials ?? null}
+				employeeName={credentialsDialog?.employeeName ?? ""}
+				onClose={() => setCredentialsDialog(null)}
+			/>
 		</div>
 	);
 }

@@ -4,6 +4,18 @@ import type { ListMasterParams } from "./warehouse.service";
 
 export type WarehouseRole = "MANAGER" | "SALESPERSON" | "DRIVER" | "WORKER";
 export type StaffTab = "active" | "all" | "past";
+export type AssignableOrgRole = "member" | "admin";
+
+export type EmployeeCredentialsShare = {
+	email: string;
+	emailError: string | null;
+	emailSent: boolean;
+	loginUrl: string;
+	mailtoUrl: string;
+	password: string;
+	shareText: string;
+	whatsappUrl: string;
+};
 
 export type ActiveWarehouseAssignment = {
 	_id: string;
@@ -54,12 +66,24 @@ export type EmployeeWarehouseHistory = {
 	settlements: Record<string, unknown>[];
 };
 
+export type CreateEmployeeLoginPayload = {
+	email: string;
+	orgRole: AssignableOrgRole;
+	password: string;
+	sendCredentialsEmail: boolean;
+};
+
 export type CreateEmployeePayload = {
+	loginAccount?: CreateEmployeeLoginPayload;
 	name: string;
 	phone?: string;
 	role?: WarehouseRole;
 	userId?: string | null;
 	warehouseId?: string;
+};
+
+export type CreatedEmployeeRecord = EmployeeRecord & {
+	credentialsShare?: EmployeeCredentialsShare;
 };
 
 export type UpdateEmployeePayload = {
@@ -96,7 +120,7 @@ export const employeeService = {
 			signal
 		),
 	create: (payload: CreateEmployeePayload) =>
-		apiClient.post<ApiSuccess<EmployeeRecord>>("/employees", payload),
+		apiClient.post<ApiSuccess<CreatedEmployeeRecord>>("/employees", payload),
 	update: (id: string, payload: UpdateEmployeePayload) =>
 		apiClient.patch<ApiSuccess<EmployeeRecord>>(`/employees/${id}`, payload),
 	deactivate: (id: string) =>

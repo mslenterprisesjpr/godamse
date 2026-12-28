@@ -185,6 +185,102 @@ export const sendPasswordResetEmail = async (
 	});
 };
 
+export type EmployeeCredentialsEmailPayload = {
+	email: string;
+	employeeName: string;
+	loginUrl: string;
+	organizationName: string;
+	password: string;
+	roleLabel: string;
+	warehouseName?: string | null;
+};
+
+export const sendEmployeeCredentialsEmail = async (
+	payload: EmployeeCredentialsEmailPayload
+): Promise<boolean> => {
+	const safeName = escapeHtml(payload.employeeName);
+	const safeOrg = escapeHtml(payload.organizationName);
+	const safeEmail = escapeHtml(payload.email);
+	const safePassword = escapeHtml(payload.password);
+	const safeRole = escapeHtml(payload.roleLabel);
+	const warehouseLineHtml = payload.warehouseName
+		? `<p style="margin:6px 0 0;"><strong>Warehouse:</strong> ${escapeHtml(payload.warehouseName)}</p>`
+		: "";
+
+	const html = renderEmailLayout({
+		heading: `Your ${payload.organizationName} login is ready`,
+		bodyHtml: [
+			`<p style="margin:0 0 12px;">Hi ${safeName}, your account on <strong>${safeOrg}</strong> has been created. Use the details below to sign in:</p>`,
+			`<div style="padding:14px 16px;background:#f4f4f5;border:1px solid #e4e4e7;border-radius:10px;font-size:14px;">`,
+			`<p style="margin:0;"><strong>Email:</strong> ${safeEmail}</p>`,
+			`<p style="margin:6px 0 0;"><strong>Password:</strong> <code style="font-family:monospace;">${safePassword}</code></p>`,
+			`<p style="margin:6px 0 0;"><strong>Role:</strong> ${safeRole}</p>`,
+			warehouseLineHtml,
+			"</div>",
+		].join(""),
+		actionLabel: "Sign In to GodamSe",
+		actionUrl: payload.loginUrl,
+		footerNote:
+			"Keep these details private. You can change your password anytime using 'Forgot password?' on the sign-in page.",
+	});
+
+	const text = [
+		`Hi ${payload.employeeName},`,
+		"",
+		`Your GodamSe account for ${payload.organizationName} is ready:`,
+		`Login URL: ${payload.loginUrl}`,
+		`Email: ${payload.email}`,
+		`Password: ${payload.password}`,
+		`Role: ${payload.roleLabel}`,
+		payload.warehouseName ? `Warehouse: ${payload.warehouseName}` : null,
+		"",
+		"Keep these details private. You can reset your password anytime using 'Forgot password?' on the sign-in page.",
+	]
+		.filter((line): line is string => line !== null)
+		.join("\n");
+
+	const resend = getResendClient();
+	if (!resend) {
+		if (ENV.NODE_ENV === "production") {
+			throw new Error(
+				"RESEND_API_KEY is required to send emails in production"
+			);
+		}
+		log.warn({
+			event: "employee.credentials.email.skipped_no_api_key",
+			to: payload.email,
+			organizationName: payload.organizationName,
+		});
+		return false;
+	}
+
+	const { data, error } = await resend.emails.send({
+		from: ENV.RESEND_FROM_EMAIL,
+		to: payload.email,
+		subject: `Your ${payload.organizationName} login details — GodamSe`,
+		html,
+		text,
+	});
+
+	if (error) {
+		log.error({
+			event: "employee.credentials.email.failed",
+			to: payload.email,
+			organizationName: payload.organizationName,
+			reason: error.message,
+		});
+		throw new Error(`Failed to send credentials email: ${error.message}`);
+	}
+
+	log.info({
+		event: "employee.credentials.email.sent",
+		to: payload.email,
+		organizationName: payload.organizationName,
+		emailId: data?.id ?? null,
+	});
+	return true;
+};
+
 export const sendOrganizationInvitationEmail = async (
 	payload: InvitationEmailPayload
 ): Promise<void> => {
