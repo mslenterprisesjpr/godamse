@@ -362,6 +362,8 @@ const runCreateSaleTx = async (
 
 	let customer: {
 		_id: string;
+		address?: string | null;
+		gstin?: string | null;
 		name: string;
 		phone?: string | null;
 		shopName: string;
@@ -419,6 +421,7 @@ const runCreateSaleTx = async (
 				orgId,
 				warehouseId: bucket.warehouseId,
 				warehouseName: warehouse.name,
+				warehouseGstin: warehouse.gstin ?? null,
 				bucketId: bucket._id,
 				employeeId: bucket.employeeId,
 				employeeName: bucket.employeeName,
@@ -426,6 +429,8 @@ const runCreateSaleTx = async (
 				customerShopName: customer?.shopName ?? null,
 				customerName: customer?.name ?? null,
 				customerPhone: customer?.phone ?? null,
+				customerGstin: customer?.gstin ?? null,
+				customerAddress: customer?.address ?? null,
 				billNo,
 				billToken,
 				saleDate,
@@ -609,7 +614,7 @@ export const getPublicInvoiceByToken = async (billToken: string) => {
 		_id: sale.warehouseId,
 		orgId: sale.orgId,
 	})
-		.select({ name: 1, code: 1, address: 1, phone: 1, upiId: 1 })
+		.select({ name: 1, code: 1, address: 1, phone: 1, gstin: 1, upiId: 1 })
 		.lean();
 
 	return {
@@ -617,14 +622,19 @@ export const getPublicInvoiceByToken = async (billToken: string) => {
 		billToken: sale.billToken,
 		saleDate: sale.saleDate,
 		soldAt: sale.soldAt,
+		warehouseId: sale.warehouseId,
 		warehouseName: warehouse?.name ?? sale.warehouseName,
+		warehouseGstin: sale.warehouseGstin ?? warehouse?.gstin ?? null,
 		warehouseAddress: warehouse?.address ?? null,
 		warehousePhone: warehouse?.phone ?? null,
 		warehouseUpiId: warehouse?.upiId ?? null,
 		employeeName: sale.employeeName,
+		customerId: sale.customerId ?? null,
 		customerShopName: sale.customerShopName ?? null,
 		customerName: sale.customerName ?? null,
 		customerPhone: sale.customerPhone ?? null,
+		customerGstin: sale.customerGstin ?? null,
+		customerAddress: sale.customerAddress ?? null,
 		items: sale.items.map((item) => ({
 			productName: item.productName,
 			sku: item.sku,

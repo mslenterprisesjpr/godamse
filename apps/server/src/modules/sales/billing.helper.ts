@@ -82,6 +82,7 @@ type ShareSaleInput = {
 	billNo: string;
 	billToken: string;
 	creditPaise: number;
+	customerGstin?: string | null;
 	customerPhone?: string | null;
 	customerShopName?: string | null;
 	items: Array<{
@@ -93,6 +94,7 @@ type ShareSaleInput = {
 	}>;
 	saleDate: string;
 	totalAmountPaise: number;
+	warehouseGstin?: string | null;
 	warehouseName: string;
 };
 
@@ -116,8 +118,10 @@ export const buildSaleSharePayload = (sale: ShareSaleInput) => {
 
 	const lines = [
 		`*${sale.warehouseName}*`,
+		sale.warehouseGstin ? `GSTIN: ${sale.warehouseGstin}` : null,
 		`Bill: ${sale.billNo} (${sale.saleDate})`,
 		sale.customerShopName ? `Shop: ${sale.customerShopName}` : null,
+		sale.customerGstin ? `Shop GSTIN: ${sale.customerGstin}` : null,
 		"",
 		...itemLines,
 		"",

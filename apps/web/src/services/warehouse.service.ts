@@ -6,6 +6,7 @@ export type WarehouseRecord = {
 	address?: string | null;
 	code: string;
 	createdAt: string;
+	gstin?: string | null;
 	isActive: boolean;
 	name: string;
 	orgId: string;
@@ -24,12 +25,16 @@ export type ListMasterParams = {
 export type CreateWarehousePayload = {
 	address?: string;
 	code: string;
+	gstin?: string;
 	name: string;
 	phone?: string;
 	upiId?: string;
 };
 
-export type UpdateWarehousePayload = Partial<CreateWarehousePayload> & {
+export type UpdateWarehousePayload = Partial<
+	Omit<CreateWarehousePayload, "gstin">
+> & {
+	gstin?: string | null;
 	isActive?: boolean;
 };
 

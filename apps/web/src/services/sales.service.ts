@@ -87,6 +87,8 @@ export type SaleRecord = {
 	cgstPaise: number;
 	cogsPaise?: number;
 	creditPaise: number;
+	customerAddress?: string | null;
+	customerGstin?: string | null;
 	customerId?: string | null;
 	customerName?: string | null;
 	customerPhone?: string | null;
@@ -107,6 +109,7 @@ export type SaleRecord = {
 	totalAmountPaise: number;
 	totalQty: number;
 	warehouseId: string;
+	warehouseGstin?: string | null;
 	warehouseName: string;
 	warehouseUpiPaise: number;
 	workerUpiPaise: number;
@@ -116,6 +119,9 @@ export type PublicInvoiceRecord = {
 	billNo: string;
 	billToken: string;
 	creditPaise: number;
+	customerAddress?: string | null;
+	customerGstin?: string | null;
+	customerId?: string | null;
 	customerName: string | null;
 	customerPhone: string | null;
 	customerShopName: string | null;
@@ -148,6 +154,8 @@ export type PublicInvoiceRecord = {
 	taxableAmountPaise: number;
 	totalAmountPaise: number;
 	warehouseAddress: string | null;
+	warehouseGstin?: string | null;
+	warehouseId?: string;
 	warehouseName: string;
 	warehousePhone: string | null;
 	warehouseUpiId: string | null;

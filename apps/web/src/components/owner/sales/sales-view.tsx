@@ -134,11 +134,22 @@ function SaleShareSheet({ onClose, sale }: SaleShareSheetProps) {
 								<div>
 									<p className="text-muted-foreground text-xs">Warehouse</p>
 									<p className="font-medium">{sale.warehouseName}</p>
+									{sale.warehouseGstin ? (
+										<p className="text-muted-foreground text-xs">
+											GSTIN: {sale.warehouseGstin}
+										</p>
+									) : null}
 								</div>
 								<div>
 									<p className="text-muted-foreground text-xs">Worker</p>
 									<p className="font-medium">{sale.employeeName}</p>
 								</div>
+								{sale.customerGstin ? (
+									<div className="col-span-2">
+										<p className="text-muted-foreground text-xs">Shop GSTIN</p>
+										<p className="font-medium">{sale.customerGstin}</p>
+									</div>
+								) : null}
 								<div>
 									<p className="text-muted-foreground text-xs">Taxable</p>
 									<p className="font-medium">

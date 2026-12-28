@@ -12,6 +12,7 @@ const warehouseSchema = new Schema(
 		code: { type: String, required: true, trim: true, uppercase: true },
 		address: { type: String, trim: true },
 		phone: { type: String, trim: true },
+		gstin: { type: String, trim: true, uppercase: true },
 		upiId: { type: String, trim: true },
 		isActive: { type: Boolean, required: true, default: true },
 	},

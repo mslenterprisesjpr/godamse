@@ -89,6 +89,11 @@ export default function InvoiceView({ billToken }: InvoiceViewProps) {
 									Ph: {invoice.warehousePhone}
 								</p>
 							) : null}
+							{invoice.warehouseGstin ? (
+								<p className="text-muted-foreground text-xs font-medium">
+									GSTIN: {invoice.warehouseGstin}
+								</p>
+							) : null}
 						</div>
 						<div className="text-right text-sm">
 							<p className="font-bold">{invoice.billNo}</p>
@@ -112,6 +117,16 @@ export default function InvoiceView({ billToken }: InvoiceViewProps) {
 							<p className="text-muted-foreground text-xs">
 								{invoice.customerName}
 								{invoice.customerPhone ? ` · ${invoice.customerPhone}` : ""}
+							</p>
+						) : null}
+						{invoice.customerAddress ? (
+							<p className="text-muted-foreground text-xs">
+								{invoice.customerAddress}
+							</p>
+						) : null}
+						{invoice.customerGstin ? (
+							<p className="text-muted-foreground text-xs font-medium">
+								GSTIN: {invoice.customerGstin}
 							</p>
 						) : null}
 					</div>

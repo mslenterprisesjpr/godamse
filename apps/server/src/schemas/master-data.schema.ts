@@ -32,11 +32,22 @@ export const createWarehouseSchema = z.object({
 		.transform((val) => val.toUpperCase()),
 	address: z.string().trim().optional(),
 	phone: z.string().trim().optional(),
+	gstin: z
+		.string()
+		.trim()
+		.transform((val) => val.toUpperCase())
+		.optional(),
 	upiId: z.string().trim().optional(),
 });
 
 export const updateWarehouseSchema = createWarehouseSchema.partial().extend({
 	isActive: z.boolean().optional(),
+	gstin: z
+		.string()
+		.trim()
+		.transform((val) => val.toUpperCase())
+		.nullable()
+		.optional(),
 });
 
 export const createProductSchema = z.object({

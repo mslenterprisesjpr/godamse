@@ -49,6 +49,7 @@ const EMPTY_FORM = {
 	code: "",
 	address: "",
 	phone: "",
+	gstin: "",
 	upiId: "",
 };
 
@@ -84,6 +85,7 @@ export default function WarehousesView() {
 			code: record.code,
 			address: record.address ?? "",
 			phone: record.phone ?? "",
+			gstin: record.gstin ?? "",
 			upiId: record.upiId ?? "",
 		});
 		setIsDialogOpen(true);
@@ -91,20 +93,27 @@ export default function WarehousesView() {
 
 	const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
-		const payload = {
+		const basePayload = {
 			name: form.name.trim(),
 			code: form.code.trim().toUpperCase(),
 			address: form.address.trim() || undefined,
 			phone: form.phone.trim() || undefined,
 			upiId: form.upiId.trim() || undefined,
 		};
+		const gstin = form.gstin.trim().toUpperCase();
 
 		try {
 			if (editing) {
-				await updateMutation.mutateAsync({ id: editing._id, payload });
+				await updateMutation.mutateAsync({
+					id: editing._id,
+					payload: { ...basePayload, gstin: gstin || null },
+				});
 				toast.success("Warehouse updated");
 			} else {
-				await createMutation.mutateAsync(payload);
+				await createMutation.mutateAsync({
+					...basePayload,
+					gstin: gstin || undefined,
+				});
 				toast.success("Warehouse created");
 			}
 			setIsDialogOpen(false);
@@ -182,6 +191,7 @@ export default function WarehousesView() {
 									<TableHead>Name</TableHead>
 									<TableHead>Code</TableHead>
 									<TableHead>Phone</TableHead>
+									<TableHead>GSTIN</TableHead>
 									<TableHead>Warehouse UPI</TableHead>
 									<TableHead>Status</TableHead>
 									<TableHead className="text-right">Actions</TableHead>
@@ -206,6 +216,7 @@ export default function WarehousesView() {
 												<Badge variant="outline">{warehouse.code}</Badge>
 											</TableCell>
 											<TableCell>{warehouse.phone || "—"}</TableCell>
+											<TableCell>{warehouse.gstin || "—"}</TableCell>
 											<TableCell>{warehouse.upiId || "—"}</TableCell>
 											<TableCell>
 												<Badge
@@ -261,7 +272,7 @@ export default function WarehousesView() {
 									<TableRow>
 										<TableCell
 											className="text-muted-foreground py-8 text-center"
-											colSpan={6}
+											colSpan={7}
 										>
 											No warehouses found. Create your first warehouse.
 										</TableCell>
@@ -306,14 +317,25 @@ export default function WarehousesView() {
 								/>
 							</div>
 						</div>
-						<div className="space-y-2">
-							<Label htmlFor="wh-phone">Phone</Label>
-							<Input
-								id="wh-phone"
-								onChange={(e) => setForm({ ...form, phone: e.target.value })}
-								placeholder="+91 98765 43210"
-								value={form.phone}
-							/>
+						<div className="grid gap-4 sm:grid-cols-2">
+							<div className="space-y-2">
+								<Label htmlFor="wh-phone">Phone</Label>
+								<Input
+									id="wh-phone"
+									onChange={(e) => setForm({ ...form, phone: e.target.value })}
+									placeholder="+91 98765 43210"
+									value={form.phone}
+								/>
+							</div>
+							<div className="space-y-2">
+								<Label htmlFor="wh-gstin">GSTIN (optional)</Label>
+								<Input
+									id="wh-gstin"
+									onChange={(e) => setForm({ ...form, gstin: e.target.value })}
+									placeholder="08ABCDE1234F1Z5"
+									value={form.gstin}
+								/>
+							</div>
 						</div>
 						<div className="space-y-2">
 							<Label htmlFor="wh-upi">Warehouse UPI ID (optional)</Label>
