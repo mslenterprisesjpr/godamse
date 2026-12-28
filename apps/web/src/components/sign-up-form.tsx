@@ -1,11 +1,20 @@
 "use client";
 
 import { Button } from "@godamse/ui/components/button";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@godamse/ui/components/card";
 import { Input } from "@godamse/ui/components/input";
 import { Label } from "@godamse/ui/components/label";
 import { useForm } from "@tanstack/react-form";
+import { MailCheckIcon } from "lucide-react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
 import { authClient } from "@/lib/auth-client";
@@ -22,12 +31,37 @@ const signUpSchema = z.object({
 	password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
+const getAbsoluteCallbackUrl = (path: string): string =>
+	typeof window === "undefined"
+		? path
+		: new URL(path, window.location.origin).toString();
+
 export default function SignUpForm({
 	onSwitchToSignIn,
-	redirectTo = "/owner/dashboard",
+	redirectTo = "/dashboard",
 }: SignUpFormProps) {
 	const router = useRouter();
 	const { isPending } = authClient.useSession();
+	const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+	const [isResending, setIsResending] = useState(false);
+
+	const handleResend = async () => {
+		if (!pendingEmail) {
+			return;
+		}
+		setIsResending(true);
+		const { error } = await authClient.sendVerificationEmail({
+			email: pendingEmail,
+			callbackURL: getAbsoluteCallbackUrl(redirectTo),
+		});
+		setIsResending(false);
+
+		if (error) {
+			toast.error(error.message || "Could not resend verification email");
+			return;
+		}
+		toast.success("Verification email resent");
+	};
 
 	const form = useForm({
 		defaultValues: {
@@ -41,9 +75,18 @@ export default function SignUpForm({
 					email: value.email,
 					password: value.password,
 					name: value.name,
+					callbackURL: getAbsoluteCallbackUrl(redirectTo),
 				},
 				{
-					onSuccess: () => {
+					onSuccess: ({ data }) => {
+						const needsVerification = data?.user && !data.user.emailVerified;
+						if (needsVerification) {
+							setPendingEmail(value.email);
+							toast.success(
+								"Account created. Please verify your email to continue."
+							);
+							return;
+						}
 						router.push(redirectTo as Route);
 						router.refresh();
 						toast.success("Sign up successful");
@@ -61,6 +104,47 @@ export default function SignUpForm({
 
 	if (isPending) {
 		return <Loader />;
+	}
+
+	if (pendingEmail) {
+		return (
+			<div className="mx-auto mt-10 w-full max-w-md p-6">
+				<Card>
+					<CardHeader className="items-center text-center">
+						<span className="bg-muted mb-2 flex size-12 items-center justify-center rounded-2xl">
+							<MailCheckIcon className="size-6" />
+						</span>
+						<CardTitle className="text-2xl">Verify your email</CardTitle>
+						<CardDescription>
+							We sent a verification link to{" "}
+							<span className="text-foreground font-medium">
+								{pendingEmail}
+							</span>
+							. Open the link to activate your account and sign in.
+						</CardDescription>
+					</CardHeader>
+					<CardContent className="space-y-3">
+						<Button
+							className="w-full"
+							disabled={isResending}
+							onClick={handleResend}
+							type="button"
+							variant="outline"
+						>
+							{isResending ? "Sending..." : "Resend Verification Email"}
+						</Button>
+						<Button
+							className="w-full"
+							onClick={onSwitchToSignIn}
+							type="button"
+							variant="ghost"
+						>
+							Back to Sign In
+						</Button>
+					</CardContent>
+				</Card>
+			</div>
+		);
 	}
 
 	return (

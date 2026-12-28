@@ -1,11 +1,18 @@
 "use client";
 
+import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
+} from "@godamse/ui/components/alert";
 import { Button } from "@godamse/ui/components/button";
 import { Input } from "@godamse/ui/components/input";
 import { Label } from "@godamse/ui/components/label";
 import { useForm } from "@tanstack/react-form";
+import { MailWarningIcon } from "lucide-react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
 import { authClient } from "@/lib/auth-client";
@@ -21,12 +28,46 @@ const signInSchema = z.object({
 	password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
+const getAbsoluteCallbackUrl = (path: string): string =>
+	typeof window === "undefined"
+		? path
+		: new URL(path, window.location.origin).toString();
+
+const isUnverifiedEmailError = (error: {
+	code?: string;
+	message?: string;
+	status?: number;
+}): boolean =>
+	error.code === "EMAIL_NOT_VERIFIED" ||
+	error.status === 403 ||
+	Boolean(error.message?.toLowerCase().includes("not verified"));
+
 export default function SignInForm({
 	onSwitchToSignUp,
 	redirectTo = "/dashboard",
 }: SignInFormProps) {
 	const router = useRouter();
 	const { isPending } = authClient.useSession();
+	const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+	const [isResending, setIsResending] = useState(false);
+
+	const handleResend = async () => {
+		if (!unverifiedEmail) {
+			return;
+		}
+		setIsResending(true);
+		const { error } = await authClient.sendVerificationEmail({
+			email: unverifiedEmail,
+			callbackURL: getAbsoluteCallbackUrl(redirectTo),
+		});
+		setIsResending(false);
+
+		if (error) {
+			toast.error(error.message || "Could not resend verification email");
+			return;
+		}
+		toast.success("Verification email resent");
+	};
 
 	const form = useForm({
 		defaultValues: {
@@ -34,10 +75,12 @@ export default function SignInForm({
 			password: "",
 		},
 		onSubmit: async ({ value }) => {
+			setUnverifiedEmail(null);
 			await authClient.signIn.email(
 				{
 					email: value.email,
 					password: value.password,
+					callbackURL: getAbsoluteCallbackUrl(redirectTo),
 				},
 				{
 					onSuccess: () => {
@@ -45,8 +88,15 @@ export default function SignInForm({
 						router.refresh();
 						toast.success("Sign in successful");
 					},
-					onError: (error) => {
-						toast.error(error.error.message || error.error.statusText);
+					onError: (ctx) => {
+						if (isUnverifiedEmailError(ctx.error)) {
+							setUnverifiedEmail(value.email);
+							toast.error(
+								"Please verify your email address. We sent you a verification link."
+							);
+							return;
+						}
+						toast.error(ctx.error.message || ctx.error.statusText);
 					},
 				}
 			);
@@ -63,6 +113,29 @@ export default function SignInForm({
 	return (
 		<div className="mx-auto mt-10 w-full max-w-md p-6">
 			<h1 className="mb-6 text-center text-3xl font-bold">Welcome Back</h1>
+
+			{unverifiedEmail ? (
+				<Alert className="mb-4">
+					<MailWarningIcon />
+					<AlertTitle>Email verification required</AlertTitle>
+					<AlertDescription className="space-y-2">
+						<p>
+							A verification link was sent to{" "}
+							<span className="font-medium">{unverifiedEmail}</span>. Verify
+							your email before signing in.
+						</p>
+						<Button
+							disabled={isResending}
+							onClick={handleResend}
+							size="sm"
+							type="button"
+							variant="outline"
+						>
+							{isResending ? "Sending..." : "Resend Verification Email"}
+						</Button>
+					</AlertDescription>
+				</Alert>
+			) : null}
 
 			<form
 				className="space-y-4"

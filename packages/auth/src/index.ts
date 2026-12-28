@@ -13,6 +13,13 @@ export type InvitationEmailPayload = {
 	role: string;
 };
 
+export type VerificationEmailPayload = {
+	email: string;
+	name: string;
+	token: string;
+	url: string;
+};
+
 export type AuthConfig = {
 	BETTER_AUTH_SECRET: string;
 	BETTER_AUTH_URL: string;
@@ -23,6 +30,9 @@ export type CreateAuthOptions = {
 	desktopOrigins?: readonly string[];
 	onSendInvitationEmail?: (
 		payload: InvitationEmailPayload
+	) => Promise<void> | void;
+	onSendVerificationEmail?: (
+		payload: VerificationEmailPayload
 	) => Promise<void> | void;
 };
 
@@ -47,7 +57,27 @@ export function createAuth(
 	return betterAuth({
 		database: mongodbAdapter(database),
 		trustedOrigins: getTrustedOrigins(env.CORS_ORIGIN, options.desktopOrigins),
-		emailAndPassword: { enabled: true },
+		emailAndPassword: {
+			enabled: true,
+			requireEmailVerification: true,
+		},
+		emailVerification: {
+			sendOnSignUp: true,
+			sendOnSignIn: true,
+			autoSignInAfterVerification: true,
+			sendVerificationEmail: async ({ user, url, token }) => {
+				if (!options.onSendVerificationEmail) {
+					return;
+				}
+
+				await options.onSendVerificationEmail({
+					email: user.email,
+					name: user.name,
+					token,
+					url,
+				});
+			},
+		},
 		secret: env.BETTER_AUTH_SECRET,
 		baseURL: env.BETTER_AUTH_URL,
 		databaseHooks: {
@@ -103,6 +133,7 @@ export function createAuth(
 			organization({
 				allowUserToCreateOrganization: true,
 				creatorRole: "owner",
+				requireEmailVerificationOnInvitation: true,
 				sendInvitationEmail: async (data) => {
 					if (!options.onSendInvitationEmail) {
 						return;

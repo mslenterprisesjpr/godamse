@@ -1,5 +1,10 @@
 "use client";
 
+import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
+} from "@godamse/ui/components/alert";
 import { Button } from "@godamse/ui/components/button";
 import {
 	Card,
@@ -8,6 +13,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@godamse/ui/components/card";
+import { MailWarningIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -16,13 +22,38 @@ import { toast } from "sonner";
 import Loader from "@/components/loader";
 import { authClient } from "@/lib/auth-client";
 
+const getAbsoluteCallbackUrl = (path: string): string =>
+	typeof window === "undefined"
+		? path
+		: new URL(path, window.location.origin).toString();
+
 export default function AcceptInvitationPage() {
 	const params = useParams<{ id: string }>();
 	const router = useRouter();
 	const { data: session, isPending } = authClient.useSession();
 	const [isAccepting, setIsAccepting] = useState(false);
+	const [isResending, setIsResending] = useState(false);
 
 	const invitationId = params.id;
+	const invitePath = `/accept-invitation/${invitationId}`;
+
+	const handleResendVerification = async () => {
+		if (!session?.user?.email) {
+			return;
+		}
+		setIsResending(true);
+		const { error } = await authClient.sendVerificationEmail({
+			email: session.user.email,
+			callbackURL: getAbsoluteCallbackUrl(invitePath),
+		});
+		setIsResending(false);
+
+		if (error) {
+			toast.error(error.message ?? "Could not send verification email");
+			return;
+		}
+		toast.success("Verification email sent");
+	};
 
 	const handleAccept = async () => {
 		setIsAccepting(true);
@@ -43,7 +74,7 @@ export default function AcceptInvitationPage() {
 		}
 
 		toast.success("Invitation accepted");
-		router.push("/owner/dashboard" as Route);
+		router.push("/dashboard" as Route);
 		router.refresh();
 	};
 
@@ -63,16 +94,20 @@ export default function AcceptInvitationPage() {
 						</CardDescription>
 					</CardHeader>
 					<CardContent>
-						<Link href={`/login?next=/accept-invitation/${invitationId}`}>
-							<Button className="w-full" type="button">
-								Continue to Sign In
-							</Button>
-						</Link>
+						<Button
+							className="w-full"
+							nativeButton={false}
+							render={<Link href={`/login?next=${invitePath}`} />}
+						>
+							Continue to Sign In
+						</Button>
 					</CardContent>
 				</Card>
 			</div>
 		);
 	}
+
+	const isEmailVerified = Boolean(session.user.emailVerified);
 
 	return (
 		<div className="mx-auto mt-16 max-w-md p-6">
@@ -84,10 +119,31 @@ export default function AcceptInvitationPage() {
 						organization.
 					</CardDescription>
 				</CardHeader>
-				<CardContent>
+				<CardContent className="space-y-4">
+					{isEmailVerified ? null : (
+						<Alert>
+							<MailWarningIcon />
+							<AlertTitle>Verify your email first</AlertTitle>
+							<AlertDescription className="space-y-2">
+								<p>
+									Please verify {session.user.email} before accepting this
+									invitation.
+								</p>
+								<Button
+									disabled={isResending}
+									onClick={handleResendVerification}
+									size="sm"
+									type="button"
+									variant="outline"
+								>
+									{isResending ? "Sending..." : "Send Verification Email"}
+								</Button>
+							</AlertDescription>
+						</Alert>
+					)}
 					<Button
 						className="w-full"
-						disabled={isAccepting}
+						disabled={isAccepting || !isEmailVerified}
 						onClick={handleAccept}
 						type="button"
 					>
