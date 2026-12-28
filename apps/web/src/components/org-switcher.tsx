@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import z from "zod";
 import { OrgInvitationsCard } from "@/components/owner/organizations/org-invitations-card";
 import { OrgMembersCard } from "@/components/owner/organizations/org-members-card";
+import { OrgThemeCard } from "@/components/owner/organizations/org-theme-card";
 import { authClient } from "@/lib/auth-client";
 
 const SLUG_NON_ALNUM = /[^a-z0-9]+/gu;
@@ -190,6 +191,11 @@ export default function OrgSwitcher({
 	};
 
 	const currentOrgId = activeOrg?.id ?? activeOrganizationId;
+	const currentMember = activeOrg?.members.find(
+		(member) => member.userId === userId || member.user.email === userEmail
+	);
+	const canEditTheme =
+		currentMember?.role === "owner" || currentMember?.role === "admin";
 
 	if (isOrgsPending || isActivePending) {
 		return (
@@ -306,6 +312,14 @@ export default function OrgSwitcher({
 
 			{activeOrg ? (
 				<>
+					<OrgThemeCard
+						canEdit={canEditTheme}
+						metadata={activeOrg.metadata}
+						onRefresh={refetchActiveOrg}
+						organizationId={activeOrg.id}
+						organizationName={activeOrg.name}
+					/>
+
 					<Card>
 						<CardHeader>
 							<CardTitle className="flex items-center gap-2">

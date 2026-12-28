@@ -13,6 +13,7 @@ import {
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { OrgThemeSync } from "@/components/common/org-theme-sync";
 import { WorkspaceViewBadge } from "@/components/common/workspace-view-indicator";
 import { EmployeeSidebar } from "@/components/employee/sidebar/employee-sidebar";
 import { authClient } from "@/lib/auth-client";
@@ -45,6 +46,7 @@ export default async function EmployeeLayout({
 
 	return (
 		<SidebarProvider>
+			<OrgThemeSync />
 			<EmployeeSidebar />
 			<SidebarInset>
 				<header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">

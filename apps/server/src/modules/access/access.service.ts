@@ -2,6 +2,8 @@ import { mongoose } from "@godamse/db";
 import { Employee } from "@godamse/db/models/employee.model";
 import { EmployeeWarehouse } from "@godamse/db/models/employee-warehouse.model";
 import { Warehouse } from "@godamse/db/models/warehouse.model";
+import type { OrgThemeColor } from "@godamse/utils";
+import { parseOrgThemeColor } from "@godamse/utils";
 import { HTTPException } from "hono/http-exception";
 
 export type OrgRole = "owner" | "admin" | "member" | null;
@@ -21,6 +23,7 @@ export type UserAccessInfo = {
 	isOwnerOrAdmin: boolean;
 	orgId: string | null;
 	orgRole: OrgRole;
+	orgThemeColor: OrgThemeColor;
 };
 
 export const getMemberOrgRole = async (
@@ -191,6 +194,7 @@ export const resolveUserAccess = async (
 		return {
 			orgId: null,
 			orgRole: null,
+			orgThemeColor: "neutral",
 			isOwnerOrAdmin: false,
 			employeeId: null,
 			employeeName: null,
@@ -199,9 +203,23 @@ export const resolveUserAccess = async (
 		};
 	}
 
-	const [orgRole, employee] = await Promise.all([
+	const getOrgThemeColor = async (): Promise<OrgThemeColor> => {
+		const { db } = mongoose.connection;
+		if (!db) {
+			return "neutral";
+		}
+		const orgDoc = await db
+			.collection("organization")
+			.findOne({ _id: activeOrgId } as Record<string, unknown>, {
+				projection: { metadata: 1 },
+			});
+		return parseOrgThemeColor(orgDoc?.metadata);
+	};
+
+	const [orgRole, employee, orgThemeColor] = await Promise.all([
 		getMemberOrgRole(activeOrgId, userId),
 		Employee.findOne({ orgId: activeOrgId, userId, isActive: true }).lean(),
+		getOrgThemeColor(),
 	]);
 
 	const isOwnerOrAdmin = orgRole === "owner" || orgRole === "admin";
@@ -245,6 +263,7 @@ export const resolveUserAccess = async (
 	return {
 		orgId: activeOrgId,
 		orgRole,
+		orgThemeColor,
 		isOwnerOrAdmin,
 		employeeId: employee?._id ?? null,
 		employeeName: employee?.name ?? null,

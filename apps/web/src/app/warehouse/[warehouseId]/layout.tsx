@@ -14,6 +14,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AccessGuard } from "@/components/auth/access-guard";
+import { OrgThemeSync } from "@/components/common/org-theme-sync";
 import {
 	WarehouseBreadcrumbLabel,
 	WorkspaceViewBadge,
@@ -52,6 +53,7 @@ export default async function WarehouseLayout({
 
 	return (
 		<SidebarProvider>
+			<OrgThemeSync />
 			<WarehouseSidebar warehouseId={warehouseId} />
 			<SidebarInset>
 				<header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">

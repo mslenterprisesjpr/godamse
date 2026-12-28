@@ -1,3 +1,4 @@
+import type { OrgThemeColor } from "@godamse/utils";
 import type { ApiSuccess } from "@/lib/api";
 import { apiClient } from "@/lib/api";
 
@@ -18,6 +19,7 @@ export type UserAccessInfo = {
 	isOwnerOrAdmin: boolean;
 	orgId: string | null;
 	orgRole: OrgRole;
+	orgThemeColor: OrgThemeColor;
 };
 
 export const accessService = {

@@ -10,3 +10,10 @@ export {
 	rupeesToPaise,
 } from "./format";
 export { generateId } from "./id";
+export {
+	isOrgThemeColor,
+	ORG_THEME_COLORS,
+	type OrgThemeColor,
+	parseOrgThemeColor,
+	toOrgMetadataRecord,
+} from "./theme";
