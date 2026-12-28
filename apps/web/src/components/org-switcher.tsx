@@ -181,7 +181,7 @@ export default function OrgSwitcher({
 		}
 
 		setInviteEmail("");
-		toast.success("Invitation created (check server logs in dev for link)");
+		toast.success(`Invitation sent to ${parsed.data.email}`);
 	};
 
 	const currentOrgId = activeOrg?.id ?? activeOrganizationId;
@@ -307,8 +307,8 @@ export default function OrgSwitcher({
 							Invite Team Member to {activeOrg.name}
 						</CardTitle>
 						<CardDescription>
-							Invite an admin or manager by email. In development, the invite
-							link is logged by the server via evlog.
+							Invite an admin or manager by email. They will receive an
+							invitation link via email and must verify that address to join.
 						</CardDescription>
 					</CardHeader>
 					<CardContent>

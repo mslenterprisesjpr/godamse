@@ -133,6 +133,7 @@ export function createAuth(
 			organization({
 				allowUserToCreateOrganization: true,
 				creatorRole: "owner",
+				cancelPendingInvitationsOnReInvite: true,
 				requireEmailVerificationOnInvitation: true,
 				sendInvitationEmail: async (data) => {
 					if (!options.onSendInvitationEmail) {
