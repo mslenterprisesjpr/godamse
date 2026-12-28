@@ -86,7 +86,17 @@ export default function WarehouseDashboardView({
 						<CardTitle className="text-2xl">
 							{formatPaiseToINR(kpis.taxableRevenuePaise)}
 						</CardTitle>
-						<CardDescription>{kpis.billCount} bill(s)</CardDescription>
+						<CardDescription>
+							GST:{" "}
+							{formatPaiseToINR(
+								kpis.totalGstPaise ??
+									kpis.cgstPaise + kpis.sgstPaise + (kpis.igstPaise ?? 0)
+							)}{" "}
+							(C: {formatPaiseToINR(kpis.cgstPaise)} · S:{" "}
+							{formatPaiseToINR(kpis.sgstPaise)} · I:{" "}
+							{formatPaiseToINR(kpis.igstPaise ?? 0)}) · {kpis.billCount}{" "}
+							bill(s)
+						</CardDescription>
 					</CardHeader>
 				</Card>
 				<Card>

@@ -3,7 +3,6 @@ import { apiClient } from "@/lib/api";
 import type { WarehouseRecord } from "@/services/warehouse.service";
 
 export type BucketStatus = "OPEN" | "CLOSED";
-export type GstType = "INTRA_STATE" | "INTER_STATE";
 export type SalePaymentMode =
 	| "CASH"
 	| "WORKER_UPI"
@@ -95,7 +94,6 @@ export type SaleRecord = {
 	employeeId: string;
 	employeeName: string;
 	grossProfitPaise?: number;
-	gstType?: GstType;
 	igstPaise?: number;
 	items: SaleItemRecord[];
 	note?: string | null;
@@ -144,7 +142,6 @@ export type PublicInvoiceRecord = {
 	saleDate: string;
 	sgstPaise: number;
 	cgstPaise: number;
-	gstType?: GstType;
 	igstPaise?: number;
 	share: SaleSharePayload;
 	soldAt: string;
@@ -169,7 +166,6 @@ export type CreateSalePayload = {
 	bucketId: string;
 	clientRequestId?: string;
 	customerId?: string;
-	gstType?: GstType;
 	items: Array<{
 		productId: string;
 		qty: number;

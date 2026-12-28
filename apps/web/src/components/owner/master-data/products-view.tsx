@@ -66,10 +66,9 @@ const hasPrice = (value: number | null | undefined): value is number =>
 	typeof value === "number";
 
 const formatProductGstLabel = (product: ProductRecord): string => {
-	const total = product.cgstPercent + product.sgstPercent;
 	const igst = product.igstPercent ?? 0;
-	const base = `${total}% (${product.cgstPercent}+${product.sgstPercent})`;
-	return igst > 0 ? `${base} / I:${igst}%` : base;
+	const total = product.cgstPercent + product.sgstPercent + igst;
+	return `${total}% (${product.cgstPercent}+${product.sgstPercent}+${igst})`;
 };
 
 const buildProductBase = (form: typeof EMPTY_FORM) => ({
@@ -237,7 +236,7 @@ export default function ProductsView() {
 									<TableHead>SKU</TableHead>
 									<TableHead>Pack Display (1 pack)</TableHead>
 									<TableHead>Ref. Price (incl. GST)</TableHead>
-									<TableHead>GST (C+S / IGST)</TableHead>
+									<TableHead>GST (C+S+I)</TableHead>
 									<TableHead>Status</TableHead>
 									<TableHead className="text-right">Actions</TableHead>
 								</TableRow>
@@ -380,43 +379,26 @@ export default function ProductsView() {
 								/>
 							</div>
 						</div>
-						<div className="grid gap-4 sm:grid-cols-2">
-							<div className="space-y-2">
-								<Label htmlFor="prod-price">Ref. Price (₹)</Label>
-								<Input
-									id="prod-price"
-									min={0}
-									onChange={(e) =>
-										setForm({
-											...form,
-											defaultSellingPriceRupees: e.target.value,
-										})
-									}
-									placeholder="Optional"
-									step="0.01"
-									type="number"
-									value={form.defaultSellingPriceRupees}
-								/>
-							</div>
-							<div className="space-y-2">
-								<Label htmlFor="prod-igst">IGST % (Inter-state)</Label>
-								<Input
-									id="prod-igst"
-									max={100}
-									min={0}
-									onChange={(e) =>
-										setForm({ ...form, igstPercent: e.target.value })
-									}
-									placeholder="0 = auto (CGST+SGST)"
-									step="0.01"
-									type="number"
-									value={form.igstPercent}
-								/>
-							</div>
+						<div className="space-y-2">
+							<Label htmlFor="prod-price">Ref. Price (₹)</Label>
+							<Input
+								id="prod-price"
+								min={0}
+								onChange={(e) =>
+									setForm({
+										...form,
+										defaultSellingPriceRupees: e.target.value,
+									})
+								}
+								placeholder="Optional"
+								step="0.01"
+								type="number"
+								value={form.defaultSellingPriceRupees}
+							/>
 						</div>
-						<div className="grid gap-4 sm:grid-cols-2">
+						<div className="grid gap-4 sm:grid-cols-3">
 							<div className="space-y-2">
-								<Label htmlFor="prod-cgst">CGST % (Intra-state)</Label>
+								<Label htmlFor="prod-cgst">CGST %</Label>
 								<Input
 									id="prod-cgst"
 									max={50}
@@ -430,7 +412,7 @@ export default function ProductsView() {
 								/>
 							</div>
 							<div className="space-y-2">
-								<Label htmlFor="prod-sgst">SGST % (Intra-state)</Label>
+								<Label htmlFor="prod-sgst">SGST %</Label>
 								<Input
 									id="prod-sgst"
 									max={50}
@@ -443,10 +425,24 @@ export default function ProductsView() {
 									value={form.sgstPercent}
 								/>
 							</div>
+							<div className="space-y-2">
+								<Label htmlFor="prod-igst">IGST %</Label>
+								<Input
+									id="prod-igst"
+									max={100}
+									min={0}
+									onChange={(e) =>
+										setForm({ ...form, igstPercent: e.target.value })
+									}
+									step="0.01"
+									type="number"
+									value={form.igstPercent}
+								/>
+							</div>
 						</div>
 						<p className="text-muted-foreground text-xs">
-							Intra-state bills charge CGST + SGST. Inter-state bills charge
-							only IGST (falls back to CGST + SGST if IGST is 0).
+							Total GST = CGST + SGST + IGST. Use CGST + SGST for same-state
+							products, or IGST for inter-state products.
 						</p>
 						<DialogFooter>
 							<Button

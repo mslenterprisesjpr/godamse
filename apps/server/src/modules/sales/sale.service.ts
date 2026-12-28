@@ -126,8 +126,7 @@ const allocateSingleSaleLine = (
 	bucketItems: BucketItemSlice[],
 	availableByIndex: Array<{ remaining: number }>,
 	soldIncByIndex: Map<number, number>,
-	reqLine: CreateSaleInput["items"][number],
-	gstType: CreateSaleInput["gstType"]
+	reqLine: CreateSaleInput["items"][number]
 ) => {
 	const candidateIndices = getSortedCandidateIndices(
 		bucketItems,
@@ -183,12 +182,12 @@ const allocateSingleSaleLine = (
 	}
 
 	const lineTotalPaise = reqLine.qty * reqLine.sellingPricePaise;
+	const igstPercent = templateItem.igstPercent ?? 0;
 	const gst = computeReverseGstLine(
 		lineTotalPaise,
 		templateItem.cgstPercent,
 		templateItem.sgstPercent,
-		templateItem.igstPercent ?? 0,
-		gstType
+		igstPercent
 	);
 
 	return {
@@ -201,9 +200,9 @@ const allocateSingleSaleLine = (
 		qty: reqLine.qty,
 		sellingPricePaise: reqLine.sellingPricePaise,
 		lineTotalPaise,
-		cgstPercent: gst.appliedCgstPercent,
-		sgstPercent: gst.appliedSgstPercent,
-		igstPercent: gst.appliedIgstPercent,
+		cgstPercent: templateItem.cgstPercent,
+		sgstPercent: templateItem.sgstPercent,
+		igstPercent,
 		taxablePaise: gst.taxablePaise,
 		cgstPaise: gst.cgstPaise,
 		sgstPaise: gst.sgstPaise,
@@ -216,8 +215,7 @@ const allocateSingleSaleLine = (
 
 const allocateSaleItemsFromBucket = (
 	bucketItems: BucketItemSlice[],
-	requestedItems: CreateSaleInput["items"],
-	gstType: CreateSaleInput["gstType"]
+	requestedItems: CreateSaleInput["items"]
 ) => {
 	const availableByIndex = bucketItems.map((item) => ({
 		remaining:
@@ -242,8 +240,7 @@ const allocateSaleItemsFromBucket = (
 			bucketItems,
 			availableByIndex,
 			soldIncByIndex,
-			reqLine,
-			gstType
+			reqLine
 		);
 		taxableAmountPaise += lineItem.taxablePaise;
 		cgstPaise += lineItem.cgstPaise;
@@ -390,8 +387,7 @@ const runCreateSaleTx = async (
 
 	const { saleItems, soldIncByIndex, totals } = allocateSaleItemsFromBucket(
 		bucket.items as BucketItemSlice[],
-		input.items,
-		input.gstType
+		input.items
 	);
 
 	if (paymentSplit.totalPaidPaise !== totals.totalAmountPaise) {
@@ -436,7 +432,6 @@ const runCreateSaleTx = async (
 				soldAt: now,
 				items: saleItems,
 				payments: input.payments,
-				gstType: input.gstType,
 				taxableAmountPaise: totals.taxableAmountPaise,
 				cgstPaise: totals.cgstPaise,
 				sgstPaise: totals.sgstPaise,
@@ -648,7 +643,6 @@ export const getPublicInvoiceByToken = async (billToken: string) => {
 			igstPaise: item.igstPaise ?? 0,
 		})),
 		payments: sale.payments,
-		gstType: sale.gstType ?? "INTRA_STATE",
 		taxableAmountPaise: sale.taxableAmountPaise,
 		cgstPaise: sale.cgstPaise,
 		sgstPaise: sale.sgstPaise,

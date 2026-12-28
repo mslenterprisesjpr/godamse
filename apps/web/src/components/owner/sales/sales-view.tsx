@@ -146,9 +146,7 @@ function SaleShareSheet({ onClose, sale }: SaleShareSheetProps) {
 									</p>
 								</div>
 								<div>
-									<p className="text-muted-foreground text-xs">
-										{sale.gstType === "INTER_STATE" ? "IGST" : "GST (C+S)"}
-									</p>
+									<p className="text-muted-foreground text-xs">GST (C+S+I)</p>
 									<p className="font-medium">
 										{formatPaiseToINR(
 											sale.cgstPaise + sale.sgstPaise + (sale.igstPaise ?? 0)
@@ -188,8 +186,7 @@ function SaleShareSheet({ onClose, sale }: SaleShareSheetProps) {
 											<p className="font-medium">{item.productName}</p>
 											<p className="text-muted-foreground text-xs">
 												{item.qty} {item.packUnit} ×{" "}
-												{formatPaiseToINR(item.sellingPricePaise)} (
-												{sale.gstType === "INTER_STATE" ? "IGST" : "GST"}{" "}
+												{formatPaiseToINR(item.sellingPricePaise)} (GST{" "}
 												{item.cgstPercent +
 													item.sgstPercent +
 													(item.igstPercent ?? 0)}

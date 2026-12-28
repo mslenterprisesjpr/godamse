@@ -7,12 +7,7 @@ import { ENV } from "../../env.server";
 const BILL_TOKEN_BYTES = 18;
 const NON_DIGITS_REGEX = /\D/gu;
 
-export type GstType = "INTRA_STATE" | "INTER_STATE";
-
 export type ReverseGstBreakdown = {
-	appliedCgstPercent: number;
-	appliedIgstPercent: number;
-	appliedSgstPercent: number;
 	cgstPaise: number;
 	igstPaise: number;
 	sgstPaise: number;
@@ -24,44 +19,43 @@ export const computeReverseGstLine = (
 	lineTotalPaise: number,
 	cgstPercent: number,
 	sgstPercent: number,
-	igstPercent = 0,
-	gstType: GstType = "INTRA_STATE"
+	igstPercent = 0
 ): ReverseGstBreakdown => {
-	if (gstType === "INTER_STATE") {
-		const effectiveIgstPercent =
-			igstPercent > 0 ? igstPercent : cgstPercent + sgstPercent;
-		const taxablePaise = Math.round(
-			lineTotalPaise / (1 + effectiveIgstPercent / 100)
-		);
-		const totalGstPaise = lineTotalPaise - taxablePaise;
-
+	const totalGstPercent = cgstPercent + sgstPercent + igstPercent;
+	if (totalGstPercent <= 0) {
 		return {
-			taxablePaise,
-			totalGstPaise,
+			taxablePaise: lineTotalPaise,
+			totalGstPaise: 0,
 			cgstPaise: 0,
 			sgstPaise: 0,
-			igstPaise: totalGstPaise,
-			appliedCgstPercent: 0,
-			appliedSgstPercent: 0,
-			appliedIgstPercent: effectiveIgstPercent,
+			igstPaise: 0,
 		};
 	}
 
-	const totalGstPercent = cgstPercent + sgstPercent;
 	const taxablePaise = Math.round(lineTotalPaise / (1 + totalGstPercent / 100));
 	const totalGstPaise = lineTotalPaise - taxablePaise;
-	const cgstPaise = Math.floor(totalGstPaise / 2);
-	const sgstPaise = totalGstPaise - cgstPaise;
+
+	let cgstPaise = 0;
+	let sgstPaise = 0;
+	let igstPaise = 0;
+
+	if (igstPercent > 0) {
+		cgstPaise = Math.floor((totalGstPaise * cgstPercent) / totalGstPercent);
+		sgstPaise = Math.floor((totalGstPaise * sgstPercent) / totalGstPercent);
+		igstPaise = totalGstPaise - cgstPaise - sgstPaise;
+	} else if (sgstPercent > 0) {
+		cgstPaise = Math.floor((totalGstPaise * cgstPercent) / totalGstPercent);
+		sgstPaise = totalGstPaise - cgstPaise;
+	} else {
+		cgstPaise = totalGstPaise;
+	}
 
 	return {
 		taxablePaise,
 		totalGstPaise,
 		cgstPaise,
 		sgstPaise,
-		igstPaise: 0,
-		appliedCgstPercent: cgstPercent,
-		appliedSgstPercent: sgstPercent,
-		appliedIgstPercent: 0,
+		igstPaise,
 	};
 };
 

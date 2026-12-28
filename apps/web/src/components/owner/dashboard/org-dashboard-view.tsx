@@ -77,7 +77,10 @@ export default function OrgDashboardView() {
 							{formatPaiseToINR(kpis.taxableRevenuePaise)}
 						</CardTitle>
 						<CardDescription>
-							GST: {formatPaiseToINR(kpis.totalGstPaise)} · {kpis.billCount}{" "}
+							GST: {formatPaiseToINR(kpis.totalGstPaise)} (C:{" "}
+							{formatPaiseToINR(kpis.cgstPaise)} · S:{" "}
+							{formatPaiseToINR(kpis.sgstPaise)} · I:{" "}
+							{formatPaiseToINR(kpis.igstPaise ?? 0)}) · {kpis.billCount}{" "}
 							bill(s)
 						</CardDescription>
 					</CardHeader>
