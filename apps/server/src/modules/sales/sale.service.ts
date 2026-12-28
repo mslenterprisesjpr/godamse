@@ -319,6 +319,24 @@ const recordCreditSale = async (
 	);
 };
 
+type SaleCustomerDoc = {
+	_id: string;
+	address?: string | null;
+	gstin?: string | null;
+	name: string;
+	phone?: string | null;
+	shopName: string;
+};
+
+const buildSaleCustomerSnapshot = (customer: SaleCustomerDoc | null) => ({
+	customerId: customer?._id ?? null,
+	customerShopName: customer?.shopName ?? null,
+	customerName: customer?.name ?? null,
+	customerPhone: customer?.phone ?? null,
+	customerGstin: customer?.gstin ?? null,
+	customerAddress: customer?.address ?? null,
+});
+
 const runCreateSaleTx = async (
 	orgId: string,
 	actorUserId: string,
@@ -360,14 +378,7 @@ const runCreateSaleTx = async (
 
 	const paymentSplit = computePaymentSplit(input.payments);
 
-	let customer: {
-		_id: string;
-		address?: string | null;
-		gstin?: string | null;
-		name: string;
-		phone?: string | null;
-		shopName: string;
-	} | null = null;
+	let customer: SaleCustomerDoc | null = null;
 	if (input.customerId) {
 		customer = await Customer.findOne({
 			_id: input.customerId,
@@ -425,12 +436,7 @@ const runCreateSaleTx = async (
 				bucketId: bucket._id,
 				employeeId: bucket.employeeId,
 				employeeName: bucket.employeeName,
-				customerId: customer?._id ?? null,
-				customerShopName: customer?.shopName ?? null,
-				customerName: customer?.name ?? null,
-				customerPhone: customer?.phone ?? null,
-				customerGstin: customer?.gstin ?? null,
-				customerAddress: customer?.address ?? null,
+				...buildSaleCustomerSnapshot(customer),
 				billNo,
 				billToken,
 				saleDate,

@@ -252,7 +252,7 @@ export const globalErrorHandler = (err: Error, c: Context<AppEnv>) => {
 			const summary = issues
 				.map((item) => `${item.path}: ${item.message}`)
 				.join(", ");
-			log?.error(err, { status, code: "VALIDATION_ERROR" });
+			log.error(err, { status, code: "VALIDATION_ERROR" });
 
 			return c.json(
 				buildErrorBody({
@@ -265,7 +265,7 @@ export const globalErrorHandler = (err: Error, c: Context<AppEnv>) => {
 			);
 		}
 
-		log?.error(err, { status, code: "HTTP_ERROR" });
+		log.error(err, { status, code: "HTTP_ERROR" });
 
 		if (err.res) {
 			return err.getResponse();
@@ -284,7 +284,7 @@ export const globalErrorHandler = (err: Error, c: Context<AppEnv>) => {
 	const resolved = resolveError(err);
 	const isDev = ENV.NODE_ENV === "development";
 
-	log?.error(err, { status: resolved.status, code: resolved.code });
+	log.error(err, { status: resolved.status, code: resolved.code });
 
 	return c.json(
 		buildErrorBody(
