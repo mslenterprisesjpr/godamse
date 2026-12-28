@@ -126,7 +126,7 @@ export const listEmployees = async (
 		Array<{
 			_id: string;
 			assignedAt: Date;
-			role: "MANAGER" | "WORKER";
+			role: "MANAGER" | "SALESPERSON" | "DRIVER" | "WORKER";
 			warehouseCode: string;
 			warehouseId: string;
 			warehouseName: string;

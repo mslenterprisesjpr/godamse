@@ -3,7 +3,12 @@ import { z } from "zod";
 const MAX_PAGE_LIMIT = 100;
 const DEFAULT_PAGE_LIMIT = 20;
 
-export const WAREHOUSE_ROLES = ["MANAGER", "WORKER"] as const;
+export const WAREHOUSE_ROLES = [
+	"MANAGER",
+	"SALESPERSON",
+	"DRIVER",
+	"WORKER",
+] as const;
 export const STAFF_TABS = ["active", "past", "all"] as const;
 
 export const employeeIdParamSchema = z.object({

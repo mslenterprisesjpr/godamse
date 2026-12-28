@@ -43,6 +43,13 @@ type DispatchBucketDialogProps = {
 
 const makeId = (): string => crypto.randomUUID();
 
+const ROLE_LABELS: Record<string, string> = {
+	MANAGER: "Manager",
+	SALESPERSON: "Sales Person",
+	DRIVER: "Driver",
+	WORKER: "Worker",
+};
+
 const getErrorMessage = (error: unknown): string =>
 	error instanceof ApiClientError ? error.message : "Something went wrong";
 
@@ -91,7 +98,7 @@ export function DispatchBucketDialog({
 	const staffMap = new Map(
 		activeStaff.map((st) => [
 			st.employeeId,
-			`${st.employee?.name ?? st.employeeId} (${st.role})`,
+			`${st.employee?.name ?? st.employeeId} (${ROLE_LABELS[st.role] ?? st.role})`,
 		])
 	);
 	const stockMap = new Map(stockItems.map((item) => [item.productId, item]));
@@ -215,7 +222,8 @@ export function DispatchBucketDialog({
 								<SelectContent>
 									{activeStaff.map((st) => (
 										<SelectItem key={st.employeeId} value={st.employeeId}>
-											{st.employee?.name ?? st.employeeId} ({st.role})
+											{st.employee?.name ?? st.employeeId} (
+											{ROLE_LABELS[st.role] ?? st.role})
 										</SelectItem>
 									))}
 								</SelectContent>

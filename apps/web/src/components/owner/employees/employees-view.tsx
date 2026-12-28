@@ -71,7 +71,16 @@ const EMPTY_FORM = {
 
 const ROLE_LABELS: Record<WarehouseRole, string> = {
 	WORKER: "Worker",
+	DRIVER: "Driver",
+	SALESPERSON: "Sales Person",
 	MANAGER: "Manager",
+};
+
+const parseWarehouseRole = (value: string | null): WarehouseRole => {
+	if (value === "MANAGER" || value === "SALESPERSON" || value === "DRIVER") {
+		return value;
+	}
+	return "WORKER";
 };
 
 const getErrorMessage = (error: unknown): string =>
@@ -186,7 +195,7 @@ function EmployeeTableRow({
 					{activeList.length > 0 ? (
 						activeList.map((wh) => (
 							<Badge key={wh._id} variant="secondary">
-								{wh.warehouseCode || wh.warehouseName} ({wh.role})
+								{wh.warehouseCode || wh.warehouseName} ({ROLE_LABELS[wh.role]})
 							</Badge>
 						))
 					) : (
@@ -621,7 +630,7 @@ export default function EmployeesView() {
 										onValueChange={(value) => {
 											setForm({
 												...form,
-												role: value === "MANAGER" ? "MANAGER" : "WORKER",
+												role: parseWarehouseRole(value),
 											});
 										}}
 										value={form.role}
@@ -633,6 +642,8 @@ export default function EmployeesView() {
 										</SelectTrigger>
 										<SelectContent>
 											<SelectItem value="WORKER">Worker</SelectItem>
+											<SelectItem value="DRIVER">Driver</SelectItem>
+											<SelectItem value="SALESPERSON">Sales Person</SelectItem>
 											<SelectItem value="MANAGER">Manager</SelectItem>
 										</SelectContent>
 									</Select>
@@ -699,7 +710,7 @@ export default function EmployeesView() {
 							<Label htmlFor="assign-role">Role</Label>
 							<Select
 								onValueChange={(value) => {
-									setAssignRole(value === "MANAGER" ? "MANAGER" : "WORKER");
+									setAssignRole(parseWarehouseRole(value));
 								}}
 								value={assignRole}
 							>
@@ -710,6 +721,8 @@ export default function EmployeesView() {
 								</SelectTrigger>
 								<SelectContent>
 									<SelectItem value="WORKER">Worker</SelectItem>
+									<SelectItem value="DRIVER">Driver</SelectItem>
+									<SelectItem value="SALESPERSON">Sales Person</SelectItem>
 									<SelectItem value="MANAGER">Manager</SelectItem>
 								</SelectContent>
 							</Select>
@@ -802,7 +815,7 @@ export default function EmployeesView() {
 							<Label htmlFor="tr-role">Role at New Warehouse</Label>
 							<Select
 								onValueChange={(value) => {
-									setTransferRole(value === "MANAGER" ? "MANAGER" : "WORKER");
+									setTransferRole(parseWarehouseRole(value));
 								}}
 								value={transferRole}
 							>
@@ -813,6 +826,8 @@ export default function EmployeesView() {
 								</SelectTrigger>
 								<SelectContent>
 									<SelectItem value="WORKER">Worker</SelectItem>
+									<SelectItem value="DRIVER">Driver</SelectItem>
+									<SelectItem value="SALESPERSON">Sales Person</SelectItem>
 									<SelectItem value="MANAGER">Manager</SelectItem>
 								</SelectContent>
 							</Select>

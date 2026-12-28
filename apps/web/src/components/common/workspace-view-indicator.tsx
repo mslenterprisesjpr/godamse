@@ -65,6 +65,18 @@ export const getDisplayRoleLabel = (
 	if (isManager) {
 		return "Manager";
 	}
+	const isSalesPerson = access.assignedWarehouses.some(
+		(entry) => entry.role === "SALESPERSON"
+	);
+	if (isSalesPerson) {
+		return "Sales Person";
+	}
+	const isDriver = access.assignedWarehouses.some(
+		(entry) => entry.role === "DRIVER"
+	);
+	if (isDriver) {
+		return "Driver";
+	}
 	if (access.employeeId) {
 		return "Field Worker";
 	}

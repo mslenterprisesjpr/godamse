@@ -2,7 +2,7 @@ import type { ApiPaginated, ApiSuccess } from "@/lib/api";
 import { apiClient } from "@/lib/api";
 import type { ListMasterParams } from "./warehouse.service";
 
-export type WarehouseRole = "MANAGER" | "WORKER";
+export type WarehouseRole = "MANAGER" | "SALESPERSON" | "DRIVER" | "WORKER";
 export type StaffTab = "active" | "all" | "past";
 
 export type ActiveWarehouseAssignment = {

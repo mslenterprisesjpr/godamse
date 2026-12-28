@@ -7,7 +7,7 @@ import { HTTPException } from "hono/http-exception";
 export type OrgRole = "owner" | "admin" | "member" | null;
 
 export type AssignedWarehouseAccess = {
-	role: "MANAGER" | "WORKER";
+	role: "MANAGER" | "SALESPERSON" | "DRIVER" | "WORKER";
 	warehouseCode: string;
 	warehouseId: string;
 	warehouseName: string;

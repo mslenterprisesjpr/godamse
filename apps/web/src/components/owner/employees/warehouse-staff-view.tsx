@@ -46,6 +46,13 @@ type WarehouseStaffViewProps = {
 	warehouseId: string;
 };
 
+const ROLE_LABELS: Record<string, string> = {
+	MANAGER: "Manager",
+	SALESPERSON: "Sales Person",
+	DRIVER: "Driver",
+	WORKER: "Worker",
+};
+
 const formatDate = (value?: string | null): string => {
 	if (!value) {
 		return "—";
@@ -123,7 +130,9 @@ export default function WarehouseStaffView({
 									)}
 								</TableCell>
 								<TableCell>
-									<Badge variant="outline">{row.role}</Badge>
+									<Badge variant="outline">
+										{ROLE_LABELS[row.role] ?? row.role}
+									</Badge>
 								</TableCell>
 								<TableCell>{formatDate(row.assignedAt)}</TableCell>
 								{showUnassigned ? (
@@ -295,7 +304,9 @@ export default function WarehouseStaffView({
 												className="flex items-center justify-between border-b pb-2 last:border-0 last:pb-0"
 												key={row._id}
 											>
-												<Badge variant="outline">{row.role}</Badge>
+												<Badge variant="outline">
+													{ROLE_LABELS[row.role] ?? row.role}
+												</Badge>
 												<span className="text-muted-foreground text-xs">
 													{formatDate(row.assignedAt)} →{" "}
 													{row.isActive

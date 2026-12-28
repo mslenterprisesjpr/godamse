@@ -4,7 +4,12 @@ import mongoose from "mongoose";
 
 const { Schema, model } = mongoose;
 
-export const WAREHOUSE_EMPLOYEE_ROLES = ["MANAGER", "WORKER"] as const;
+export const WAREHOUSE_EMPLOYEE_ROLES = [
+	"MANAGER",
+	"SALESPERSON",
+	"DRIVER",
+	"WORKER",
+] as const;
 
 const employeeWarehouseSchema = new Schema(
 	{
