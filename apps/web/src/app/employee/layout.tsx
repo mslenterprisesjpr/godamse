@@ -13,6 +13,7 @@ import {
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { WorkspaceViewBadge } from "@/components/common/workspace-view-indicator";
 import { EmployeeSidebar } from "@/components/employee/sidebar/employee-sidebar";
 import { authClient } from "@/lib/auth-client";
 
@@ -59,6 +60,7 @@ export default async function EmployeeLayout({
 							</BreadcrumbItem>
 						</BreadcrumbList>
 					</Breadcrumb>
+					<WorkspaceViewBadge currentView="employee" />
 				</header>
 				<div className="flex flex-1 flex-col gap-4 p-4">{children}</div>
 			</SidebarInset>

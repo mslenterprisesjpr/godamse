@@ -14,6 +14,10 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AccessGuard } from "@/components/auth/access-guard";
+import {
+	WarehouseBreadcrumbLabel,
+	WorkspaceViewBadge,
+} from "@/components/common/workspace-view-indicator";
 import { WarehouseSidebar } from "@/components/warehouse/sidebar/warehouse-sidebar";
 import { authClient } from "@/lib/auth-client";
 
@@ -59,10 +63,16 @@ export default async function WarehouseLayout({
 					<Breadcrumb>
 						<BreadcrumbList>
 							<BreadcrumbItem>
-								<BreadcrumbPage>Warehouse Workspace</BreadcrumbPage>
+								<BreadcrumbPage>
+									<WarehouseBreadcrumbLabel warehouseId={warehouseId} />
+								</BreadcrumbPage>
 							</BreadcrumbItem>
 						</BreadcrumbList>
 					</Breadcrumb>
+					<WorkspaceViewBadge
+						currentView="warehouse"
+						warehouseId={warehouseId}
+					/>
 				</header>
 				<div className="flex flex-1 flex-col gap-4 p-4">
 					<AccessGuard allow="warehouse" warehouseId={warehouseId}>

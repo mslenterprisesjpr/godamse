@@ -18,6 +18,7 @@ import {
 	WalletIcon,
 } from "lucide-react";
 import type * as React from "react";
+import { WorkspaceViewSwitcher } from "@/components/common/workspace-view-indicator";
 import type { OwnerNavItem } from "@/components/owner/sidebar/nav-main";
 import { NavMain } from "@/components/owner/sidebar/nav-main";
 import { NavUser } from "@/components/owner/sidebar/nav-user";
@@ -88,6 +89,10 @@ export function WarehouseSidebar({
 		<Sidebar collapsible="icon" {...props}>
 			<SidebarHeader>
 				<TeamSwitcher />
+				<WorkspaceViewSwitcher
+					currentView="warehouse"
+					warehouseId={warehouseId}
+				/>
 			</SidebarHeader>
 			<SidebarContent>
 				<NavMain items={navItems} label="Warehouse Workspace" />

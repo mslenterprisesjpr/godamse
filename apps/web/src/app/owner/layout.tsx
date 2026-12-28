@@ -14,6 +14,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AccessGuard } from "@/components/auth/access-guard";
+import { WorkspaceViewBadge } from "@/components/common/workspace-view-indicator";
 import { AppSidebar } from "@/components/owner/sidebar/app-sidebar";
 import { authClient } from "@/lib/auth-client";
 
@@ -58,6 +59,7 @@ export default async function OwnerLayout({ children }: OwnerLayoutProps) {
 							</BreadcrumbItem>
 						</BreadcrumbList>
 					</Breadcrumb>
+					<WorkspaceViewBadge currentView="owner" />
 				</header>
 				<div className="flex flex-1 flex-col gap-4 p-4">
 					<AccessGuard allow="owner">{children}</AccessGuard>

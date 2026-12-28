@@ -5,6 +5,7 @@ import {
 	AvatarFallback,
 	AvatarImage,
 } from "@godamse/ui/components/avatar";
+import { Badge } from "@godamse/ui/components/badge";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -26,6 +27,8 @@ import { Building2Icon, ChevronsUpDownIcon, LogOutIcon } from "lucide-react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { getDisplayRoleLabel } from "@/components/common/workspace-view-indicator";
+import { useAccess } from "@/hooks/use-access";
 import { authClient } from "@/lib/auth-client";
 
 const WHITESPACE_REGEX = /\s+/u;
@@ -46,6 +49,12 @@ export function NavUser() {
 	const router = useRouter();
 	const queryClient = useQueryClient();
 	const { data: session, isPending } = authClient.useSession();
+	const { data: accessRes } = useAccess();
+	const access = accessRes?.data;
+	const roleLabel = getDisplayRoleLabel(access);
+	const canManageOrganizations = Boolean(
+		access?.isOwnerOrAdmin || (access && !access.orgId)
+	);
 
 	const handleSignOut = async () => {
 		const { error } = await authClient.signOut();
@@ -106,19 +115,26 @@ export function NavUser() {
 									<div className="grid flex-1 text-left text-sm leading-tight">
 										<span className="truncate font-medium">{user.name}</span>
 										<span className="truncate text-xs">{user.email}</span>
+										<Badge className="mt-1 w-fit" variant="secondary">
+											{roleLabel}
+										</Badge>
 									</div>
 								</div>
 							</DropdownMenuLabel>
 						</DropdownMenuGroup>
-						<DropdownMenuSeparator />
-						<DropdownMenuGroup>
-							<DropdownMenuItem
-								onClick={() => router.push("/owner/organizations" as Route)}
-							>
-								<Building2Icon />
-								Workspace & Stores
-							</DropdownMenuItem>
-						</DropdownMenuGroup>
+						{canManageOrganizations ? (
+							<>
+								<DropdownMenuSeparator />
+								<DropdownMenuGroup>
+									<DropdownMenuItem
+										onClick={() => router.push("/owner/organizations" as Route)}
+									>
+										<Building2Icon />
+										Workspace & Stores
+									</DropdownMenuItem>
+								</DropdownMenuGroup>
+							</>
+						) : null}
 						<DropdownMenuSeparator />
 						<DropdownMenuItem onClick={handleSignOut} variant="destructive">
 							<LogOutIcon />
