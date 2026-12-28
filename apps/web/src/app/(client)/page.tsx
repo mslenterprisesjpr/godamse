@@ -119,7 +119,7 @@ export default function Home() {
 						</Badge>
 
 						<h1 className="text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl">
-							Every crate, route, and rupee — from godam to shop.
+							We will sitting together then do it
 						</h1>
 
 						<p className="text-muted-foreground max-w-2xl text-base leading-relaxed sm:text-lg">
