@@ -3,6 +3,7 @@ import { apiClient } from "@/lib/api";
 import type { WarehouseRecord } from "@/services/warehouse.service";
 
 export type BucketStatus = "OPEN" | "CLOSED";
+export type CustomerGstFilter = "with_gstin" | "without_gstin";
 export type SalePaymentMode =
 	| "CASH"
 	| "WORKER_UPI"
@@ -197,6 +198,7 @@ export type ListBucketsParams = {
 };
 
 export type ListSalesParams = {
+	customerGstFilter?: CustomerGstFilter;
 	customerId?: string;
 	employeeId?: string;
 	fromDate?: string;

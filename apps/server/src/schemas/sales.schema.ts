@@ -82,10 +82,13 @@ export const createSaleSchema = z
 		}
 	);
 
+export const CUSTOMER_GST_FILTERS = ["with_gstin", "without_gstin"] as const;
+
 export const listSalesQuerySchema = z.object({
 	warehouseId: z.string().trim().optional(),
 	employeeId: z.string().trim().optional(),
 	customerId: z.string().trim().optional(),
+	customerGstFilter: z.enum(CUSTOMER_GST_FILTERS).optional(),
 	fromDate: dateKeySchema.optional(),
 	toDate: dateKeySchema.optional(),
 	page: z.coerce.number().int().positive().default(1),

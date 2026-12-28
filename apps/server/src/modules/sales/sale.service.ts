@@ -581,6 +581,15 @@ export const listSales = async (orgId: string, query: ListSalesQuery) => {
 	if (query.customerId) {
 		filter.customerId = query.customerId;
 	}
+	if (query.customerGstFilter === "with_gstin") {
+		filter.customerGstin = { $type: "string", $ne: "" };
+	} else if (query.customerGstFilter === "without_gstin") {
+		filter.$or = [
+			{ customerGstin: null },
+			{ customerGstin: "" },
+			{ customerGstin: { $exists: false } },
+		];
+	}
 	if (query.fromDate || query.toDate) {
 		const dateRange: Record<string, string> = {};
 		if (query.fromDate) {

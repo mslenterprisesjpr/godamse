@@ -57,6 +57,7 @@ import { useWarehouseStaff } from "@/hooks/use-employees";
 import { useBuckets, useSales } from "@/hooks/use-sales";
 import { useWarehouses } from "@/hooks/use-warehouses";
 import type {
+	CustomerGstFilter,
 	EmployeeBucketRecord,
 	SalePaymentMode,
 	SaleRecord,
@@ -243,6 +244,19 @@ const getFilterLabel = (
 	fallback: string
 ): string => (value === "__all__" ? fallback : (map.get(value) ?? fallback));
 
+const CUSTOMER_GST_FILTER_LABELS: Record<string, string> = {
+	__all__: "All Bills (B2B + B2C)",
+	with_gstin: "With Shop GSTIN (B2B)",
+	without_gstin: "Without Shop GSTIN (B2C)",
+};
+
+const toCustomerGstFilter = (value: string): CustomerGstFilter | undefined => {
+	if (value === "with_gstin" || value === "without_gstin") {
+		return value;
+	}
+	return undefined;
+};
+
 type SalesViewProps = {
 	lockedWarehouseId?: string;
 };
@@ -252,6 +266,7 @@ export default function SalesView({ lockedWarehouseId }: SalesViewProps = {}) {
 		lockedWarehouseId ?? "__all__"
 	);
 	const [filterEmployeeId, setFilterEmployeeId] = useState("__all__");
+	const [filterCustomerGst, setFilterCustomerGst] = useState("__all__");
 	const [isDispatchOpen, setIsDispatchOpen] = useState(false);
 	const [activeSaleBucket, setActiveSaleBucket] =
 		useState<EmployeeBucketRecord | null>(null);
@@ -286,6 +301,7 @@ export default function SalesView({ lockedWarehouseId }: SalesViewProps = {}) {
 	const { data: salesData, isPending: isSalesPending } = useSales({
 		warehouseId: resolvedWarehouseId,
 		employeeId: filterEmployeeId === "__all__" ? undefined : filterEmployeeId,
+		customerGstFilter: toCustomerGstFilter(filterCustomerGst),
 		limit: 50,
 	});
 
@@ -363,6 +379,24 @@ export default function SalesView({ lockedWarehouseId }: SalesViewProps = {}) {
 						</SelectContent>
 					</Select>
 				) : null}
+				<Select
+					onValueChange={(value) => setFilterCustomerGst(value ?? "__all__")}
+					value={filterCustomerGst}
+				>
+					<SelectTrigger className="w-60">
+						<SelectValue placeholder="All Bills (B2B + B2C)">
+							{CUSTOMER_GST_FILTER_LABELS[filterCustomerGst] ??
+								"All Bills (B2B + B2C)"}
+						</SelectValue>
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="__all__">All Bills (B2B + B2C)</SelectItem>
+						<SelectItem value="with_gstin">With Shop GSTIN (B2B)</SelectItem>
+						<SelectItem value="without_gstin">
+							Without Shop GSTIN (B2C)
+						</SelectItem>
+					</SelectContent>
+				</Select>
 			</div>
 
 			<Tabs defaultValue="buckets">
@@ -485,7 +519,16 @@ export default function SalesView({ lockedWarehouseId }: SalesViewProps = {}) {
 													</TableCell>
 													<TableCell>{sale.saleDate}</TableCell>
 													<TableCell>
-														{sale.customerShopName ?? "Walk-in"}
+														<span>{sale.customerShopName ?? "Walk-in"}</span>
+														{sale.customerGstin ? (
+															<Badge
+																className="ml-2"
+																title={sale.customerGstin}
+																variant="outline"
+															>
+																B2B
+															</Badge>
+														) : null}
 													</TableCell>
 													<TableCell>{sale.employeeName}</TableCell>
 													<TableCell className="text-right font-medium">
