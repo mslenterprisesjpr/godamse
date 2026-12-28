@@ -1,5 +1,6 @@
 import type {
 	InvitationEmailPayload,
+	PasswordResetEmailPayload,
 	VerificationEmailPayload,
 } from "@godamse/auth";
 import { log } from "evlog";
@@ -150,6 +151,37 @@ export const sendVerificationEmail = async (
 		html,
 		text,
 		devFallbackPayload: { verificationUrl: payload.url },
+	});
+};
+
+export const sendPasswordResetEmail = async (
+	payload: PasswordResetEmailPayload
+): Promise<void> => {
+	const safeName = escapeHtml(payload.name || "there");
+	const html = renderEmailLayout({
+		heading: "Reset your password",
+		bodyHtml: `<p style="margin:0;">Hi ${safeName}, we received a request to reset your GodamSe password. Click the button below to choose a new password. This link expires in 1 hour.</p>`,
+		actionLabel: "Reset Password",
+		actionUrl: payload.url,
+		footerNote:
+			"If you did not request a password reset, you can safely ignore this email. Your current password will remain unchanged.",
+	});
+	const text = [
+		`Hi ${payload.name || "there"},`,
+		"",
+		"We received a request to reset your GodamSe password. Use the link below (valid for 1 hour):",
+		payload.url,
+		"",
+		"If you did not request a password reset, you can safely ignore this email.",
+	].join("\n");
+
+	await sendEmail({
+		event: "auth.password_reset.email",
+		to: payload.email,
+		subject: "Reset your GodamSe password",
+		html,
+		text,
+		devFallbackPayload: { resetUrl: payload.url },
 	});
 };
 

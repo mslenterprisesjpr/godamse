@@ -20,6 +20,13 @@ export type VerificationEmailPayload = {
 	url: string;
 };
 
+export type PasswordResetEmailPayload = {
+	email: string;
+	name: string;
+	token: string;
+	url: string;
+};
+
 export type AuthConfig = {
 	BETTER_AUTH_SECRET: string;
 	BETTER_AUTH_URL: string;
@@ -30,6 +37,9 @@ export type CreateAuthOptions = {
 	desktopOrigins?: readonly string[];
 	onSendInvitationEmail?: (
 		payload: InvitationEmailPayload
+	) => Promise<void> | void;
+	onSendResetPasswordEmail?: (
+		payload: PasswordResetEmailPayload
 	) => Promise<void> | void;
 	onSendVerificationEmail?: (
 		payload: VerificationEmailPayload
@@ -60,6 +70,19 @@ export function createAuth(
 		emailAndPassword: {
 			enabled: true,
 			requireEmailVerification: true,
+			revokeSessionsOnPasswordReset: true,
+			sendResetPassword: async ({ user, url, token }) => {
+				if (!options.onSendResetPasswordEmail) {
+					return;
+				}
+
+				await options.onSendResetPasswordEmail({
+					email: user.email,
+					name: user.name,
+					token,
+					url,
+				});
+			},
 		},
 		emailVerification: {
 			sendOnSignUp: true,

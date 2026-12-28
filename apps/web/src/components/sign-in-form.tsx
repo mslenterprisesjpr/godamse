@@ -11,6 +11,7 @@ import { Label } from "@godamse/ui/components/label";
 import { useForm } from "@tanstack/react-form";
 import { MailWarningIcon } from "lucide-react";
 import type { Route } from "next";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -170,7 +171,15 @@ export default function SignInForm({
 				<form.Field name="password">
 					{(field) => (
 						<div className="space-y-2">
-							<Label htmlFor={field.name}>Password</Label>
+							<div className="flex items-center justify-between gap-2">
+								<Label htmlFor={field.name}>Password</Label>
+								<Link
+									className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline"
+									href="/forgot-password"
+								>
+									Forgot password?
+								</Link>
+							</div>
 							<Input
 								autoComplete="current-password"
 								id={field.name}
