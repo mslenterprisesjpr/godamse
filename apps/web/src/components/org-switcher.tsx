@@ -24,6 +24,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
+import { OrgInvitationsCard } from "@/components/owner/organizations/org-invitations-card";
+import { OrgMembersCard } from "@/components/owner/organizations/org-members-card";
 import { authClient } from "@/lib/auth-client";
 
 const SLUG_NON_ALNUM = /[^a-z0-9]+/gu;
@@ -58,12 +60,14 @@ const inviteSchema = z.object({
 type OrgSwitcherProps = {
 	activeOrganizationId: string | null;
 	userEmail: string;
+	userId?: string;
 	userName: string;
 };
 
 export default function OrgSwitcher({
 	activeOrganizationId,
 	userEmail,
+	userId,
 	userName,
 }: OrgSwitcherProps) {
 	const router = useRouter();
@@ -181,6 +185,7 @@ export default function OrgSwitcher({
 		}
 
 		setInviteEmail("");
+		await refetchActiveOrg();
 		toast.success(`Invitation sent to ${parsed.data.email}`);
 	};
 
@@ -196,7 +201,7 @@ export default function OrgSwitcher({
 	}
 
 	return (
-		<div className="mx-auto w-full max-w-4xl space-y-6 p-6">
+		<div className="mx-auto w-full max-w-5xl space-y-6 p-6">
 			<div>
 				<h1 className="text-2xl font-bold">Workspace Setup</h1>
 				<p className="text-muted-foreground text-sm">
@@ -300,57 +305,75 @@ export default function OrgSwitcher({
 			</div>
 
 			{activeOrg ? (
-				<Card>
-					<CardHeader>
-						<CardTitle className="flex items-center gap-2">
-							<MailPlus className="h-5 w-5" />
-							Invite Team Member to {activeOrg.name}
-						</CardTitle>
-						<CardDescription>
-							Invite an admin or manager by email. They will receive an
-							invitation link via email and must verify that address to join.
-						</CardDescription>
-					</CardHeader>
-					<CardContent>
-						<form
-							className="flex flex-col gap-3 sm:flex-row sm:items-end"
-							onSubmit={handleInvite}
-						>
-							<div className="flex-1 space-y-2">
-								<Label htmlFor="invite-email">Email</Label>
-								<Input
-									id="invite-email"
-									onChange={(e) => setInviteEmail(e.target.value)}
-									placeholder="manager@example.com"
-									type="email"
-									value={inviteEmail}
-								/>
-							</div>
-							<div className="space-y-2">
-								<Label htmlFor="invite-role">Role</Label>
-								<Select
-									onValueChange={(value) => {
-										setInviteRole(value === "admin" ? "admin" : "member");
-									}}
-									value={inviteRole}
-								>
-									<SelectTrigger className="w-32" id="invite-role">
-										<SelectValue placeholder="Select role">
-											{INVITE_ROLE_LABELS[inviteRole]}
-										</SelectValue>
-									</SelectTrigger>
-									<SelectContent>
-										<SelectItem value="member">Member</SelectItem>
-										<SelectItem value="admin">Admin</SelectItem>
-									</SelectContent>
-								</Select>
-							</div>
-							<Button disabled={isInviting} type="submit">
-								{isInviting ? "Sending..." : "Send Invite"}
-							</Button>
-						</form>
-					</CardContent>
-				</Card>
+				<>
+					<Card>
+						<CardHeader>
+							<CardTitle className="flex items-center gap-2">
+								<MailPlus className="h-5 w-5" />
+								Invite Team Member to {activeOrg.name}
+							</CardTitle>
+							<CardDescription>
+								Invite an admin or manager by email. They will receive an
+								invitation link via email and must verify that address to join.
+							</CardDescription>
+						</CardHeader>
+						<CardContent>
+							<form
+								className="flex flex-col gap-3 sm:flex-row sm:items-end"
+								onSubmit={handleInvite}
+							>
+								<div className="flex-1 space-y-2">
+									<Label htmlFor="invite-email">Email</Label>
+									<Input
+										id="invite-email"
+										onChange={(e) => setInviteEmail(e.target.value)}
+										placeholder="manager@example.com"
+										type="email"
+										value={inviteEmail}
+									/>
+								</div>
+								<div className="space-y-2">
+									<Label htmlFor="invite-role">Role</Label>
+									<Select
+										onValueChange={(value) => {
+											setInviteRole(value === "admin" ? "admin" : "member");
+										}}
+										value={inviteRole}
+									>
+										<SelectTrigger className="w-32" id="invite-role">
+											<SelectValue placeholder="Select role">
+												{INVITE_ROLE_LABELS[inviteRole]}
+											</SelectValue>
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value="member">Member</SelectItem>
+											<SelectItem value="admin">Admin</SelectItem>
+										</SelectContent>
+									</Select>
+								</div>
+								<Button disabled={isInviting} type="submit">
+									{isInviting ? "Sending..." : "Send Invite"}
+								</Button>
+							</form>
+						</CardContent>
+					</Card>
+
+					<OrgInvitationsCard
+						invitations={activeOrg.invitations ?? []}
+						onRefresh={refetchActiveOrg}
+						organizationId={activeOrg.id}
+						organizationName={activeOrg.name}
+					/>
+
+					<OrgMembersCard
+						currentUserEmail={userEmail}
+						currentUserId={userId}
+						members={activeOrg.members ?? []}
+						onRefresh={refetchActiveOrg}
+						organizationId={activeOrg.id}
+						organizationName={activeOrg.name}
+					/>
+				</>
 			) : null}
 		</div>
 	);

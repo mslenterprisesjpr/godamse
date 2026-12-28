@@ -27,6 +27,7 @@ export default async function OrganizationsPage() {
 		<OrgSwitcher
 			activeOrganizationId={session.session.activeOrganizationId ?? null}
 			userEmail={session.user.email}
+			userId={session.user.id}
 			userName={session.user.name}
 		/>
 	);
