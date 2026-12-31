@@ -50,6 +50,8 @@ import {
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
+import type { DateRangeValue } from "@/components/common/date-range-bar";
+import { DateRangeBar } from "@/components/common/date-range-bar";
 import { CloseBucketDialog } from "@/components/owner/sales/close-bucket-dialog";
 import { CreateSaleDialog } from "@/components/owner/sales/create-sale-dialog";
 import { DispatchBucketDialog } from "@/components/owner/sales/dispatch-bucket-dialog";
@@ -267,6 +269,7 @@ export default function SalesView({ lockedWarehouseId }: SalesViewProps = {}) {
 	);
 	const [filterEmployeeId, setFilterEmployeeId] = useState("__all__");
 	const [filterCustomerGst, setFilterCustomerGst] = useState("__all__");
+	const [dateRange, setDateRange] = useState<DateRangeValue>({});
 	const [isDispatchOpen, setIsDispatchOpen] = useState(false);
 	const [activeSaleBucket, setActiveSaleBucket] =
 		useState<EmployeeBucketRecord | null>(null);
@@ -302,6 +305,8 @@ export default function SalesView({ lockedWarehouseId }: SalesViewProps = {}) {
 		warehouseId: resolvedWarehouseId,
 		employeeId: filterEmployeeId === "__all__" ? undefined : filterEmployeeId,
 		customerGstFilter: toCustomerGstFilter(filterCustomerGst),
+		fromDate: dateRange.fromDate,
+		toDate: dateRange.toDate,
 		limit: 50,
 	});
 
@@ -398,6 +403,8 @@ export default function SalesView({ lockedWarehouseId }: SalesViewProps = {}) {
 					</SelectContent>
 				</Select>
 			</div>
+
+			<DateRangeBar onChange={setDateRange} value={dateRange} />
 
 			<Tabs defaultValue="buckets">
 				<TabsList>

@@ -46,6 +46,8 @@ import { formatPaiseToINR, rupeesToPaise } from "@godamse/utils";
 import { EyeIcon, IndianRupeeIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import type { DateRangeValue } from "@/components/common/date-range-bar";
+import { DateRangeBar } from "@/components/common/date-range-bar";
 import { useSettlements, useSubmitSettlement } from "@/hooks/use-operations";
 import { useWarehouses } from "@/hooks/use-warehouses";
 import { ApiClientError } from "@/lib/api";
@@ -77,6 +79,7 @@ export default function SettlementsView({
 		lockedWarehouseId ?? "__all__"
 	);
 	const [statusFilter, setStatusFilter] = useState("__all__");
+	const [dateRange, setDateRange] = useState<DateRangeValue>({});
 	const [submitTarget, setSubmitTarget] =
 		useState<EmployeeSettlementRecord | null>(null);
 	const [detailTarget, setDetailTarget] =
@@ -101,6 +104,8 @@ export default function SettlementsView({
 			statusFilter === "__all__"
 				? undefined
 				: (statusFilter as SettlementStatus),
+		fromDate: dateRange.fromDate,
+		toDate: dateRange.toDate,
 		limit: 50,
 	});
 	const submitMutation = useSubmitSettlement();
@@ -185,6 +190,8 @@ export default function SettlementsView({
 					</SelectContent>
 				</Select>
 			</div>
+
+			<DateRangeBar onChange={setDateRange} value={dateRange} />
 
 			<Card>
 				<CardHeader>

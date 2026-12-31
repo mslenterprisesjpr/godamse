@@ -56,6 +56,8 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import type { DateRangeValue } from "@/components/common/date-range-bar";
+import { DateRangeBar } from "@/components/common/date-range-bar";
 import { useFifoPreview, useWarehouseStock } from "@/hooks/use-inventory";
 import {
 	useCreateTransfer,
@@ -812,6 +814,7 @@ function TransferDetailSheet({
 
 export default function TransfersView() {
 	const [statusFilter, setStatusFilter] = useState("__all__");
+	const [dateRange, setDateRange] = useState<DateRangeValue>({});
 	const [isCreateOpen, setIsCreateOpen] = useState(false);
 	const [selectedTransferId, setSelectedTransferId] = useState("");
 	const [paymentTarget, setPaymentTarget] =
@@ -826,6 +829,8 @@ export default function TransfersView() {
 			statusFilter === "__all__"
 				? undefined
 				: (statusFilter as TransferPaymentStatus),
+		fromDate: dateRange.fromDate,
+		toDate: dateRange.toDate,
 		limit: 50,
 	});
 
@@ -914,6 +919,9 @@ export default function TransfersView() {
 								<SelectItem value="PAID">Paid</SelectItem>
 							</SelectContent>
 						</Select>
+					</div>
+					<div className="pt-2">
+						<DateRangeBar onChange={setDateRange} value={dateRange} />
 					</div>
 				</CardHeader>
 				<CardContent>

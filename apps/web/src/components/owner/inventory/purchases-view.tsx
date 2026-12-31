@@ -58,6 +58,8 @@ import {
 import { EyeIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import type { DateRangeValue } from "@/components/common/date-range-bar";
+import { DateRangeBar } from "@/components/common/date-range-bar";
 import {
 	useCreatePurchase,
 	usePurchaseDetail,
@@ -296,6 +298,7 @@ function PurchaseDetailSheet({
 
 export default function PurchasesView() {
 	const [filterWarehouseId, setFilterWarehouseId] = useState("__all__");
+	const [dateRange, setDateRange] = useState<DateRangeValue>({});
 	const [onlyAvailableBatches, setOnlyAvailableBatches] = useState(true);
 	const [selectedPurchaseId, setSelectedPurchaseId] = useState("");
 
@@ -329,6 +332,8 @@ export default function PurchasesView() {
 
 	const { data: purchasesData, isPending: isPurchasesPending } = usePurchases({
 		warehouseId: activeWarehouseFilter,
+		fromDate: dateRange.fromDate,
+		toDate: dateRange.toDate,
 		limit: 50,
 	});
 	const { data: batchesData, isPending: isBatchesPending } = useStockBatches({
@@ -456,6 +461,8 @@ export default function PurchasesView() {
 					</SelectContent>
 				</Select>
 			</div>
+
+			<DateRangeBar onChange={setDateRange} value={dateRange} />
 
 			<Tabs defaultValue="purchases">
 				<TabsList>
@@ -775,6 +782,7 @@ export default function PurchasesView() {
 								<Label htmlFor="pur-date">Purchase Date</Label>
 								<Input
 									id="pur-date"
+									max={getTodayDateKey()}
 									onChange={(e) => setPurchaseDate(e.target.value)}
 									required
 									type="date"

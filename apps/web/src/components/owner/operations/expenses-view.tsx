@@ -43,6 +43,8 @@ import {
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import type { DateRangeValue } from "@/components/common/date-range-bar";
+import { DateRangeBar } from "@/components/common/date-range-bar";
 import {
 	useCreateExpense,
 	useDeleteExpense,
@@ -62,6 +64,7 @@ export default function ExpensesView({
 	lockedWarehouseId,
 }: ExpensesViewProps = {}) {
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
+	const [dateRange, setDateRange] = useState<DateRangeValue>({});
 	const [warehouseId, setWarehouseId] = useState(
 		lockedWarehouseId ?? "__org__"
 	);
@@ -78,6 +81,8 @@ export default function ExpensesView({
 
 	const { data, isPending } = useExpenses({
 		warehouseId: lockedWarehouseId,
+		fromDate: dateRange.fromDate,
+		toDate: dateRange.toDate,
 		limit: 50,
 	});
 	const createMutation = useCreateExpense();
@@ -139,6 +144,8 @@ export default function ExpensesView({
 					Add Expense
 				</Button>
 			</div>
+
+			<DateRangeBar onChange={setDateRange} value={dateRange} />
 
 			<Card>
 				<CardHeader>
@@ -269,6 +276,7 @@ export default function ExpensesView({
 							<Label htmlFor="exp-date">Date</Label>
 							<Input
 								id="exp-date"
+								max={getTodayDateKey()}
 								onChange={(e) => setExpenseDate(e.target.value)}
 								required
 								type="date"
