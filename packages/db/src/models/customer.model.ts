@@ -10,7 +10,7 @@ const customerSchema = new Schema(
 		orgId: { type: String, required: true },
 		name: { type: String, required: true, trim: true },
 		shopName: { type: String, required: true, trim: true },
-		phone: { type: String, trim: true },
+		phone: { type: String, required: true, trim: true },
 		gstin: { type: String, trim: true, uppercase: true },
 		address: { type: String, trim: true },
 		isActive: { type: Boolean, required: true, default: true },
@@ -19,6 +19,7 @@ const customerSchema = new Schema(
 );
 
 customerSchema.index({ orgId: 1, isActive: 1, shopName: 1 });
+customerSchema.index({ orgId: 1, phone: 1 }, { unique: true });
 
 export type CustomerDocument = InferSchemaType<typeof customerSchema>;
 

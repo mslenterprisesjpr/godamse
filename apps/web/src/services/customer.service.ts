@@ -32,7 +32,7 @@ export type CreateCustomerPayload = {
 	assignedEmployeeId?: string | null;
 	gstin?: string;
 	name: string;
-	phone?: string;
+	phone: string;
 	shopName: string;
 	warehouseId?: string;
 };

@@ -53,12 +53,41 @@ export const getCustomerById = async (orgId: string, id: string) => {
 	return customer;
 };
 
+const assertUniqueCustomerPhone = async (
+	orgId: string,
+	phone: string,
+	excludeId?: string
+) => {
+	const filter: Record<string, unknown> = { orgId, phone };
+	if (excludeId) {
+		filter._id = { $ne: excludeId };
+	}
+
+	const existing = await Customer.findOne(filter)
+		.select({ _id: 1, isActive: 1, shopName: 1 })
+		.lean();
+	if (!existing) {
+		return;
+	}
+
+	if (existing.isActive) {
+		throw new HTTPException(409, {
+			message: `A shop with mobile number ${phone} already exists: ${existing.shopName}`,
+		});
+	}
+
+	throw new HTTPException(409, {
+		message: `Mobile number ${phone} belongs to inactive shop "${existing.shopName}". Restore it instead of adding a duplicate.`,
+	});
+};
+
 export const createCustomer = async (
 	orgId: string,
 	input: CreateCustomerInput,
 	actorUserId?: string
 ) => {
 	const { warehouseId, assignedEmployeeId, ...customerData } = input;
+	await assertUniqueCustomerPhone(orgId, customerData.phone);
 	const customer = await Customer.create({ ...customerData, orgId });
 
 	if (warehouseId) {
@@ -99,6 +128,10 @@ export const updateCustomer = async (
 	id: string,
 	input: UpdateCustomerInput
 ) => {
+	if (input.phone !== undefined) {
+		await assertUniqueCustomerPhone(orgId, input.phone, id);
+	}
+
 	const customer = await Customer.findOneAndUpdate(
 		{ _id: id, orgId },
 		{ $set: input },

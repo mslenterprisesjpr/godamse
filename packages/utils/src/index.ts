@@ -10,6 +10,7 @@ export {
 	rupeesToPaise,
 } from "./format";
 export { generateId } from "./id";
+export { isValidIndianPhone, normalizeIndianPhone } from "./phone";
 export {
 	isOrgThemeColor,
 	ORG_THEME_COLORS,

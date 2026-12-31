@@ -1,4 +1,12 @@
+import { isValidIndianPhone, normalizeIndianPhone } from "@godamse/utils";
 import { z } from "zod";
+
+const indianPhoneSchema = z
+	.string()
+	.trim()
+	.min(1, "Mobile number is required")
+	.transform(normalizeIndianPhone)
+	.refine(isValidIndianPhone, "Enter a valid 10-digit Indian mobile number");
 
 const MAX_PAGE_LIMIT = 100;
 const DEFAULT_PAGE_LIMIT = 20;
@@ -92,7 +100,7 @@ export const updateSupplierSchema = createSupplierSchema.partial().extend({
 export const createCustomerSchema = z.object({
 	name: z.string().trim().min(2, "Owner/contact name is required"),
 	shopName: z.string().trim().min(2, "Shop name is required"),
-	phone: z.string().trim().optional(),
+	phone: indianPhoneSchema,
 	gstin: z
 		.string()
 		.trim()

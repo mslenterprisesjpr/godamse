@@ -49,7 +49,11 @@ import {
 	TabsList,
 	TabsTrigger,
 } from "@godamse/ui/components/tabs";
-import { formatPaiseToINR } from "@godamse/utils";
+import {
+	formatPaiseToINR,
+	isValidIndianPhone,
+	normalizeIndianPhone,
+} from "@godamse/utils";
 import {
 	HistoryIcon,
 	MessageCircleIcon,
@@ -283,7 +287,7 @@ function CustomerInitAssignmentFields({
 const buildCustomerBasePayload = (form: CustomerFormState) => ({
 	shopName: form.shopName.trim(),
 	name: form.name.trim(),
-	phone: form.phone.trim() || undefined,
+	phone: normalizeIndianPhone(form.phone),
 	gstin: form.gstin.trim().toUpperCase() || undefined,
 	address: form.address.trim() || undefined,
 });
@@ -489,6 +493,10 @@ export default function CustomersView() {
 	const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
 		const basePayload = buildCustomerBasePayload(form);
+		if (!isValidIndianPhone(basePayload.phone)) {
+			toast.error("Enter a valid 10-digit Indian mobile number");
+			return;
+		}
 
 		try {
 			if (editing) {
@@ -767,11 +775,13 @@ export default function CustomersView() {
 						</div>
 						<div className="grid gap-4 sm:grid-cols-2">
 							<div className="space-y-2">
-								<Label htmlFor="cust-phone">Phone</Label>
+								<Label htmlFor="cust-phone">Mobile Number</Label>
 								<Input
 									id="cust-phone"
+									inputMode="tel"
 									onChange={(e) => setForm({ ...form, phone: e.target.value })}
-									placeholder="+91 98765 43210"
+									placeholder="9876543210"
+									required
 									value={form.phone}
 								/>
 							</div>

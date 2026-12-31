@@ -11,6 +11,7 @@ import {
 } from "@godamse/ui/components/dialog";
 import { Input } from "@godamse/ui/components/input";
 import { Label } from "@godamse/ui/components/label";
+import { isValidIndianPhone, normalizeIndianPhone } from "@godamse/utils";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useCreateCustomer } from "@/hooks/use-customers";
@@ -45,11 +46,17 @@ export function QuickAddCustomerDialog({
 		e.preventDefault();
 		e.stopPropagation();
 
+		const normalizedPhone = normalizeIndianPhone(phone);
+		if (!isValidIndianPhone(normalizedPhone)) {
+			toast.error("Enter a valid 10-digit Indian mobile number");
+			return;
+		}
+
 		try {
 			const response = await createMutation.mutateAsync({
 				shopName: shopName.trim(),
 				name: name.trim(),
-				phone: phone.trim() || undefined,
+				phone: normalizedPhone,
 				address: address.trim() || undefined,
 				warehouseId,
 				assignedEmployeeId: employeeId,
@@ -97,11 +104,13 @@ export function QuickAddCustomerDialog({
 						/>
 					</div>
 					<div className="space-y-1.5">
-						<Label htmlFor="qa-phone">WhatsApp / Phone</Label>
+						<Label htmlFor="qa-phone">Mobile Number</Label>
 						<Input
 							id="qa-phone"
+							inputMode="tel"
 							onChange={(e) => setPhone(e.target.value)}
 							placeholder="9876543210"
+							required
 							value={phone}
 						/>
 					</div>
