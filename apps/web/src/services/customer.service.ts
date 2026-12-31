@@ -1,6 +1,10 @@
+import type { GeoPoint, LatLng, LocationSource } from "@godamse/utils";
 import type { ApiPaginated, ApiSuccess } from "@/lib/api";
 import { apiClient } from "@/lib/api";
-import type { ListMasterParams } from "./warehouse.service";
+import type {
+	ListMasterParams,
+	LocationInputPayload,
+} from "./warehouse.service";
 
 export type CustomerRecord = {
 	_id: string;
@@ -8,11 +12,42 @@ export type CustomerRecord = {
 	createdAt: string;
 	gstin?: string | null;
 	isActive: boolean;
+	location?: GeoPoint | null;
+	locationAccuracyMeters?: number | null;
+	locationSource?: LocationSource | null;
+	locationUpdatedAt?: string | null;
 	name: string;
 	orgId: string;
 	phone?: string | null;
 	shopName: string;
 	updatedAt: string;
+};
+
+export type NearbyCustomerRecord = {
+	_id: string;
+	address?: string | null;
+	assignedEmployeeId: string | null;
+	balancePaise: number;
+	directionsUrl: string | null;
+	distanceInMeters: number;
+	distanceKm: number;
+	gstin?: string | null;
+	lat: number | null;
+	lng: number | null;
+	locationAccuracyMeters?: number | null;
+	locationSource?: LocationSource | null;
+	name: string;
+	phone?: string | null;
+	shopName: string;
+};
+
+export type ListNearbyCustomersParams = {
+	assignedEmployeeId?: string;
+	lat: number;
+	limit?: number;
+	lng: number;
+	radiusKm?: number;
+	warehouseId?: string;
 };
 
 export type CustomerBalanceRecord = {
@@ -31,14 +66,18 @@ export type CreateCustomerPayload = {
 	address?: string;
 	assignedEmployeeId?: string | null;
 	gstin?: string;
+	location?: LocationInputPayload;
 	name: string;
 	phone: string;
 	shopName: string;
 	warehouseId?: string;
 };
 
-export type UpdateCustomerPayload = Partial<CreateCustomerPayload> & {
+export type UpdateCustomerPayload = Partial<
+	Omit<CreateCustomerPayload, "location">
+> & {
 	isActive?: boolean;
+	location?: LocationInputPayload | null;
 };
 
 export type ListBalancesParams = {
@@ -115,4 +154,21 @@ export const customerService = {
 			{ warehouseId },
 			signal
 		),
+	listNearby: (params: ListNearbyCustomersParams, signal?: AbortSignal) =>
+		apiClient.get<ApiSuccess<NearbyCustomerRecord[]>>(
+			"/customers/nearby",
+			{
+				lat: params.lat,
+				lng: params.lng,
+				radiusKm: params.radiusKm,
+				warehouseId: params.warehouseId,
+				assignedEmployeeId: params.assignedEmployeeId,
+				limit: params.limit,
+			},
+			signal
+		),
+	parseLocationLink: (input: string) =>
+		apiClient.post<ApiSuccess<LatLng>>("/customers/parse-location-link", {
+			input,
+		}),
 };

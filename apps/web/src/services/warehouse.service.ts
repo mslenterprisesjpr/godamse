@@ -1,5 +1,13 @@
+import type { GeoPoint, LocationSource } from "@godamse/utils";
 import type { ApiPaginated, ApiSuccess } from "@/lib/api";
 import { apiClient } from "@/lib/api";
+
+export type LocationInputPayload = {
+	accuracyMeters?: number;
+	lat: number;
+	lng: number;
+	source?: LocationSource;
+};
 
 export type WarehouseRecord = {
 	_id: string;
@@ -8,6 +16,8 @@ export type WarehouseRecord = {
 	createdAt: string;
 	gstin?: string | null;
 	isActive: boolean;
+	location?: GeoPoint | null;
+	locationUpdatedAt?: string | null;
 	name: string;
 	orgId: string;
 	phone?: string | null;
@@ -26,16 +36,18 @@ export type CreateWarehousePayload = {
 	address?: string;
 	code: string;
 	gstin?: string;
+	location?: LocationInputPayload;
 	name: string;
 	phone?: string;
 	upiId?: string;
 };
 
 export type UpdateWarehousePayload = Partial<
-	Omit<CreateWarehousePayload, "gstin">
+	Omit<CreateWarehousePayload, "gstin" | "location">
 > & {
 	gstin?: string | null;
 	isActive?: boolean;
+	location?: LocationInputPayload | null;
 };
 
 export const warehouseService = {

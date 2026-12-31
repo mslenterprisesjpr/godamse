@@ -1,11 +1,18 @@
 import { Warehouse } from "@godamse/db/models/warehouse.model";
+import { toGeoPoint } from "@godamse/utils";
 import { HTTPException } from "hono/http-exception";
 import { escapeRegex } from "../../lib/regex";
 import type {
 	CreateWarehouseInput,
 	ListMasterQuery,
+	LocationInput,
 	UpdateWarehouseInput,
 } from "../../schemas/master-data.schema";
+
+const buildWarehouseLocationSet = (location: LocationInput) => ({
+	location: toGeoPoint(location.lat, location.lng),
+	locationUpdatedAt: new Date(),
+});
 
 export const listWarehouses = async (orgId: string, query: ListMasterQuery) => {
 	const filter: Record<string, unknown> = { orgId };
@@ -44,16 +51,37 @@ export const getWarehouseById = async (orgId: string, id: string) => {
 export const createWarehouse = async (
 	orgId: string,
 	input: CreateWarehouseInput
-) => await Warehouse.create({ ...input, orgId });
+) => {
+	const { location, ...rest } = input;
+	const doc: Record<string, unknown> = { ...rest, orgId };
+	if (location) {
+		Object.assign(doc, buildWarehouseLocationSet(location));
+	}
+	return await Warehouse.create(doc);
+};
 
 export const updateWarehouse = async (
 	orgId: string,
 	id: string,
 	input: UpdateWarehouseInput
 ) => {
+	const { location, ...rest } = input;
+	const update: Record<string, unknown> = {};
+	const setFields: Record<string, unknown> = { ...rest };
+
+	if (location) {
+		Object.assign(setFields, buildWarehouseLocationSet(location));
+	} else if (location === null) {
+		update.$unset = { location: "", locationUpdatedAt: "" };
+	}
+
+	if (Object.keys(setFields).length > 0) {
+		update.$set = setFields;
+	}
+
 	const warehouse = await Warehouse.findOneAndUpdate(
 		{ _id: id, orgId },
-		{ $set: input },
+		update,
 		{ new: true, runValidators: true }
 	).lean();
 

@@ -29,11 +29,13 @@ import {
 	TableHeader,
 	TableRow,
 } from "@godamse/ui/components/table";
+import { fromGeoPoint } from "@godamse/utils";
 import { BoxesIcon, PencilIcon, PlusIcon, UsersIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
+import { LocationCaptureField } from "@/components/common/location-capture-field";
 import { ToggleActiveButton } from "@/components/owner/toggle-active-button";
 import {
 	useCreateWarehouse,
@@ -42,7 +44,10 @@ import {
 	useWarehouses,
 } from "@/hooks/use-warehouses";
 import { ApiClientError } from "@/lib/api";
-import type { WarehouseRecord } from "@/services/warehouse.service";
+import type {
+	LocationInputPayload,
+	WarehouseRecord,
+} from "@/services/warehouse.service";
 
 const EMPTY_FORM = {
 	name: "",
@@ -62,6 +67,8 @@ export default function WarehousesView() {
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
 	const [editing, setEditing] = useState<WarehouseRecord | null>(null);
 	const [form, setForm] = useState(EMPTY_FORM);
+	const [locationValue, setLocationValue] =
+		useState<LocationInputPayload | null>(null);
 
 	const { data, isPending } = useWarehouses({
 		search: search.trim() || undefined,
@@ -75,11 +82,14 @@ export default function WarehousesView() {
 	const openCreate = () => {
 		setEditing(null);
 		setForm(EMPTY_FORM);
+		setLocationValue(null);
 		setIsDialogOpen(true);
 	};
 
 	const openEdit = (record: WarehouseRecord) => {
 		setEditing(record);
+		const coords = fromGeoPoint(record.location);
+		setLocationValue(coords ? { lat: coords.lat, lng: coords.lng } : null);
 		setForm({
 			name: record.name,
 			code: record.code,
@@ -106,13 +116,18 @@ export default function WarehousesView() {
 			if (editing) {
 				await updateMutation.mutateAsync({
 					id: editing._id,
-					payload: { ...basePayload, gstin: gstin || null },
+					payload: {
+						...basePayload,
+						gstin: gstin || null,
+						location: locationValue,
+					},
 				});
 				toast.success("Warehouse updated");
 			} else {
 				await createMutation.mutateAsync({
 					...basePayload,
 					gstin: gstin || undefined,
+					location: locationValue ?? undefined,
 				});
 				toast.success("Warehouse created");
 			}
@@ -285,7 +300,7 @@ export default function WarehousesView() {
 			</Card>
 
 			<Dialog onOpenChange={setIsDialogOpen} open={isDialogOpen}>
-				<DialogContent>
+				<DialogContent className="max-h-[90vh] overflow-y-auto">
 					<DialogHeader>
 						<DialogTitle>
 							{editing ? "Edit Warehouse" : "Add Warehouse"}
@@ -355,6 +370,12 @@ export default function WarehousesView() {
 								value={form.address}
 							/>
 						</div>
+						<LocationCaptureField
+							idPrefix="wh-loc"
+							label="Warehouse Location (optional)"
+							onChange={setLocationValue}
+							value={locationValue}
+						/>
 						<DialogFooter>
 							<Button
 								onClick={() => setIsDialogOpen(false)}

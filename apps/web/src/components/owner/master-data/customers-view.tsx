@@ -50,18 +50,23 @@ import {
 	TabsTrigger,
 } from "@godamse/ui/components/tabs";
 import {
+	buildGoogleMapsDirectionsUrl,
 	formatPaiseToINR,
+	fromGeoPoint,
 	isValidIndianPhone,
 	normalizeIndianPhone,
 } from "@godamse/utils";
 import {
 	HistoryIcon,
 	MessageCircleIcon,
+	NavigationIcon,
 	PencilIcon,
 	PlusIcon,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { LocationCaptureField } from "@/components/common/location-capture-field";
+import { NearbyShopsTab } from "@/components/owner/master-data/nearby-shops-tab";
 import { ToggleActiveButton } from "@/components/owner/toggle-active-button";
 import {
 	useAssignCustomerEmployee,
@@ -76,6 +81,7 @@ import { useWarehouseStaff } from "@/hooks/use-employees";
 import { useWarehouses } from "@/hooks/use-warehouses";
 import { ApiClientError } from "@/lib/api";
 import type { CustomerRecord } from "@/services/customer.service";
+import type { LocationInputPayload } from "@/services/warehouse.service";
 
 const EMPTY_FORM = {
 	shopName: "",
@@ -411,6 +417,8 @@ export default function CustomersView() {
 	const [editing, setEditing] = useState<CustomerRecord | null>(null);
 	const [ledgerTarget, setLedgerTarget] = useState<CustomerRecord | null>(null);
 	const [form, setForm] = useState(EMPTY_FORM);
+	const [locationValue, setLocationValue] =
+		useState<LocationInputPayload | null>(null);
 
 	const { data, isPending } = useCustomers({
 		search: search.trim() || undefined,
@@ -473,11 +481,23 @@ export default function CustomersView() {
 	const openCreate = () => {
 		setEditing(null);
 		setForm(EMPTY_FORM);
+		setLocationValue(null);
 		setIsDialogOpen(true);
 	};
 
 	const openEdit = (record: CustomerRecord) => {
 		setEditing(record);
+		const coords = fromGeoPoint(record.location);
+		setLocationValue(
+			coords
+				? {
+						lat: coords.lat,
+						lng: coords.lng,
+						accuracyMeters: record.locationAccuracyMeters ?? undefined,
+						source: record.locationSource ?? undefined,
+					}
+				: null
+		);
 		setForm({
 			shopName: record.shopName,
 			name: record.name,
@@ -502,12 +522,13 @@ export default function CustomersView() {
 			if (editing) {
 				await updateMutation.mutateAsync({
 					id: editing._id,
-					payload: basePayload,
+					payload: { ...basePayload, location: locationValue },
 				});
 				toast.success("Customer updated");
 			} else {
 				await createMutation.mutateAsync({
 					...basePayload,
+					location: locationValue ?? undefined,
 					warehouseId: form.warehouseId || undefined,
 					assignedEmployeeId: form.assignedEmployeeId || undefined,
 				});
@@ -575,6 +596,7 @@ export default function CustomersView() {
 				<TabsList>
 					<TabsTrigger value="customers">Shops Directory</TabsTrigger>
 					<TabsTrigger value="balances">Warehouse Balances</TabsTrigger>
+					<TabsTrigger value="nearby">Nearby Shops</TabsTrigger>
 				</TabsList>
 
 				<TabsContent className="pt-2" value="customers">
@@ -641,6 +663,31 @@ export default function CustomersView() {
 														</Badge>
 													</TableCell>
 													<TableCell className="space-x-1 text-right">
+														{(() => {
+															const coords = fromGeoPoint(customer.location);
+															if (!coords) {
+																return null;
+															}
+															return (
+																<a
+																	href={buildGoogleMapsDirectionsUrl(
+																		coords.lat,
+																		coords.lng
+																	)}
+																	rel="noopener noreferrer"
+																	target="_blank"
+																>
+																	<Button
+																		size="icon-sm"
+																		title="Open Google Maps directions"
+																		type="button"
+																		variant="ghost"
+																	>
+																		<NavigationIcon className="size-4" />
+																	</Button>
+																</a>
+															);
+														})()}
 														<Button
 															onClick={() => setLedgerTarget(customer)}
 															size="icon-sm"
@@ -736,10 +783,21 @@ export default function CustomersView() {
 						</CardContent>
 					</Card>
 				</TabsContent>
+
+				<TabsContent className="pt-2" value="nearby">
+					<NearbyShopsTab
+						activeStaff={activeStaff}
+						activeWarehouseId={activeWarehouseId}
+						onAssignEmployee={handleAssignEmployee}
+						onWarehouseChange={setSelectedWarehouseId}
+						staffMap={staffMap}
+						warehouses={warehouses}
+					/>
+				</TabsContent>
 			</Tabs>
 
 			<Dialog onOpenChange={setIsDialogOpen} open={isDialogOpen}>
-				<DialogContent>
+				<DialogContent className="max-h-[90vh] overflow-y-auto">
 					<DialogHeader>
 						<DialogTitle>
 							{editing ? "Edit Customer" : "Add Customer"}
@@ -804,6 +862,11 @@ export default function CustomersView() {
 								value={form.address}
 							/>
 						</div>
+						<LocationCaptureField
+							idPrefix="cust-loc"
+							onChange={setLocationValue}
+							value={locationValue}
+						/>
 						{editing ? null : (
 							<CustomerInitAssignmentFields
 								form={form}

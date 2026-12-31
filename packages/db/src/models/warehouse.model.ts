@@ -1,6 +1,7 @@
 import { generateId } from "@godamse/utils";
 import type { InferSchemaType } from "mongoose";
 import mongoose from "mongoose";
+import { geoPointSchema } from "./geo.schema";
 
 const { Schema, model } = mongoose;
 
@@ -14,6 +15,8 @@ const warehouseSchema = new Schema(
 		phone: { type: String, trim: true },
 		gstin: { type: String, trim: true, uppercase: true },
 		upiId: { type: String, trim: true },
+		location: { type: geoPointSchema, default: undefined },
+		locationUpdatedAt: { type: Date },
 		isActive: { type: Boolean, required: true, default: true },
 	},
 	{ collection: "warehouses", timestamps: true }

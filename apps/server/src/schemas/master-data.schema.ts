@@ -1,5 +1,19 @@
-import { isValidIndianPhone, normalizeIndianPhone } from "@godamse/utils";
+import {
+	isValidIndianPhone,
+	LOCATION_SOURCES,
+	normalizeIndianPhone,
+} from "@godamse/utils";
 import { z } from "zod";
+
+const MAX_RADIUS_KM = 100;
+const DEFAULT_RADIUS_KM = 7;
+
+export const locationInputSchema = z.object({
+	lat: z.number().finite().min(-90).max(90),
+	lng: z.number().finite().min(-180).max(180),
+	accuracyMeters: z.number().finite().min(0).max(100_000).optional(),
+	source: z.enum(LOCATION_SOURCES).optional(),
+});
 
 const indianPhoneSchema = z
 	.string()
@@ -46,6 +60,7 @@ export const createWarehouseSchema = z.object({
 		.transform((val) => val.toUpperCase())
 		.optional(),
 	upiId: z.string().trim().optional(),
+	location: locationInputSchema.optional(),
 });
 
 export const updateWarehouseSchema = createWarehouseSchema.partial().extend({
@@ -56,6 +71,7 @@ export const updateWarehouseSchema = createWarehouseSchema.partial().extend({
 		.transform((val) => val.toUpperCase())
 		.nullable()
 		.optional(),
+	location: locationInputSchema.nullable().optional(),
 });
 
 export const createProductSchema = z.object({
@@ -107,12 +123,32 @@ export const createCustomerSchema = z.object({
 		.transform((val) => val.toUpperCase())
 		.optional(),
 	address: z.string().trim().optional(),
+	location: locationInputSchema.optional(),
 	warehouseId: z.string().trim().min(1).optional(),
 	assignedEmployeeId: z.string().trim().min(1).nullable().optional(),
 });
 
 export const updateCustomerSchema = createCustomerSchema.partial().extend({
 	isActive: z.boolean().optional(),
+	location: locationInputSchema.nullable().optional(),
+});
+
+export const nearbyCustomersQuerySchema = z.object({
+	lat: z.coerce.number().finite().min(-90).max(90),
+	lng: z.coerce.number().finite().min(-180).max(180),
+	radiusKm: z.coerce
+		.number()
+		.finite()
+		.positive()
+		.max(MAX_RADIUS_KM)
+		.default(DEFAULT_RADIUS_KM),
+	warehouseId: z.string().trim().min(1).optional(),
+	assignedEmployeeId: z.string().trim().min(1).optional(),
+	limit: z.coerce.number().int().positive().max(MAX_PAGE_LIMIT).default(50),
+});
+
+export const parseLocationLinkSchema = z.object({
+	input: z.string().trim().min(3, "Paste a Google Maps link or coordinates"),
 });
 
 export const listCustomerBalancesQuerySchema = z.object({
@@ -151,3 +187,6 @@ export type ListCustomerBalancesQuery = z.infer<
 export type AssignCustomerEmployeeInput = z.infer<
 	typeof assignCustomerEmployeeSchema
 >;
+export type LocationInput = z.infer<typeof locationInputSchema>;
+export type NearbyCustomersQuery = z.infer<typeof nearbyCustomersQuerySchema>;
+export type ParseLocationLinkInput = z.infer<typeof parseLocationLinkSchema>;

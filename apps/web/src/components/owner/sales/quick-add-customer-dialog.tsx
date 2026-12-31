@@ -14,9 +14,11 @@ import { Label } from "@godamse/ui/components/label";
 import { isValidIndianPhone, normalizeIndianPhone } from "@godamse/utils";
 import { useState } from "react";
 import { toast } from "sonner";
+import { LocationCaptureField } from "@/components/common/location-capture-field";
 import { useCreateCustomer } from "@/hooks/use-customers";
 import { ApiClientError } from "@/lib/api";
 import type { CustomerRecord } from "@/services/customer.service";
+import type { LocationInputPayload } from "@/services/warehouse.service";
 
 type QuickAddCustomerDialogProps = {
 	employeeId: string;
@@ -40,6 +42,7 @@ export function QuickAddCustomerDialog({
 	const [name, setName] = useState("");
 	const [phone, setPhone] = useState("");
 	const [address, setAddress] = useState("");
+	const [location, setLocation] = useState<LocationInputPayload | null>(null);
 	const createMutation = useCreateCustomer();
 
 	const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -58,6 +61,7 @@ export function QuickAddCustomerDialog({
 				name: name.trim(),
 				phone: normalizedPhone,
 				address: address.trim() || undefined,
+				location: location ?? undefined,
 				warehouseId,
 				assignedEmployeeId: employeeId,
 			});
@@ -66,6 +70,7 @@ export function QuickAddCustomerDialog({
 			setName("");
 			setPhone("");
 			setAddress("");
+			setLocation(null);
 			onCreated(response.data);
 			onOpenChange(false);
 		} catch (error) {
@@ -123,6 +128,13 @@ export function QuickAddCustomerDialog({
 							value={address}
 						/>
 					</div>
+					<LocationCaptureField
+						compact
+						idPrefix="qa-loc"
+						label="Location (optional)"
+						onChange={setLocation}
+						value={location}
+					/>
 					<DialogFooter>
 						<Button
 							onClick={() => onOpenChange(false)}

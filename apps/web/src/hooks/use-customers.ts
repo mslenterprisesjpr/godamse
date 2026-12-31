@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
 	CreateCustomerPayload,
 	ListBalancesParams,
+	ListNearbyCustomersParams,
 	UpdateCustomerPayload,
 } from "@/services/customer.service";
 import { customerService } from "@/services/customer.service";
@@ -15,7 +16,31 @@ export const customerQueryKeys = {
 		[...customerQueryKeys.all, "balances", params] as const,
 	ledger: (customerId: string, warehouseId?: string) =>
 		[...customerQueryKeys.all, "ledger", customerId, warehouseId] as const,
+	nearby: (params: ListNearbyCustomersParams) =>
+		[...customerQueryKeys.all, "nearby", params] as const,
 };
+
+export const useNearbyCustomers = (
+	params: ListNearbyCustomersParams | null,
+	enabled = true
+) =>
+	useQuery({
+		queryKey: customerQueryKeys.nearby(
+			params ?? { lat: 0, lng: 0, radiusKm: 7 }
+		),
+		queryFn: ({ signal }) => {
+			if (!params) {
+				throw new Error("Location coordinates are required");
+			}
+			return customerService.listNearby(params, signal);
+		},
+		enabled: Boolean(params) && enabled,
+	});
+
+export const useParseLocationLink = () =>
+	useMutation({
+		mutationFn: (input: string) => customerService.parseLocationLink(input),
+	});
 
 export const useCustomers = (params: ListMasterParams = {}, enabled = true) =>
 	useQuery({

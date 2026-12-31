@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { getOrgId, requireOrg } from "../lib/auth-middleware";
 import { factory } from "../lib/factory";
+import { resolveLatLngFromInput } from "../lib/location-link";
 import { apiCreated, apiPaginated, apiSuccess } from "../lib/response";
 import {
 	assignCustomerEmployee,
 	createCustomer,
 	deactivateCustomer,
+	findNearbyCustomers,
 	getCustomerById,
 	getCustomerLedger,
 	listCustomerBalances,
@@ -18,6 +20,8 @@ import {
 	idParamSchema,
 	listCustomerBalancesQuerySchema,
 	listMasterQuerySchema,
+	nearbyCustomersQuerySchema,
+	parseLocationLinkSchema,
 	updateCustomerSchema,
 } from "../schemas/master-data.schema";
 
@@ -99,4 +103,19 @@ export const getCustomerLedgerHandler = factory.defineHandler({
 	const orgId = getOrgId(c);
 	const ledger = await getCustomerLedger(orgId, param.id, query.warehouseId);
 	return apiSuccess(ledger, "Customer ledger fetched");
+});
+
+export const listNearbyCustomersHandler = factory.defineHandler({
+	query: nearbyCustomersQuerySchema,
+})(requireOrg, async (c, { query }) => {
+	const orgId = getOrgId(c);
+	const items = await findNearbyCustomers(orgId, query);
+	return apiSuccess(items, "Nearby shops fetched");
+});
+
+export const parseLocationLinkHandler = factory.defineHandler({
+	json: parseLocationLinkSchema,
+})(requireOrg, async (_c, { json }) => {
+	const coords = await resolveLatLngFromInput(json.input);
+	return apiSuccess(coords, "Location coordinates extracted");
 });

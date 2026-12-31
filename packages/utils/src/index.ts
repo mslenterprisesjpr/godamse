@@ -10,6 +10,18 @@ export {
 	rupeesToPaise,
 } from "./format";
 export { generateId } from "./id";
+export {
+	buildGoogleMapsDirectionsUrl,
+	extractLatLngFromText,
+	formatApproxDistance,
+	fromGeoPoint,
+	type GeoPoint,
+	isValidLatLng,
+	type LatLng,
+	LOCATION_SOURCES,
+	type LocationSource,
+	toGeoPoint,
+} from "./location";
 export { isValidIndianPhone, normalizeIndianPhone } from "./phone";
 export {
 	isOrgThemeColor,
