@@ -48,6 +48,7 @@ import {
 	MessageCircleIcon,
 	NavigationIcon,
 	PhoneIcon,
+	PlusIcon,
 	ReceiptIcon,
 	ShoppingBagIcon,
 	WarehouseIcon,
@@ -56,6 +57,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
+import { EmployeeShopDialog } from "@/components/employee/employee-shop-dialog";
 import { CreateSaleDialog } from "@/components/owner/sales/create-sale-dialog";
 import { useAccess } from "@/hooks/use-access";
 import {
@@ -710,13 +712,334 @@ const getBucketWarehouseLabel = (
 	return match ? `${match.warehouseName} (${match.warehouseCode})` : undefined;
 };
 
+function UdharSummaryCards({
+	collectedTodayPaise,
+	rows,
+}: {
+	collectedTodayPaise: number;
+	rows: UdharEntry[];
+}) {
+	let totalPaise = 0;
+	for (const row of rows) {
+		totalPaise += row.balancePaise;
+	}
+	return (
+		<div className="grid gap-4 sm:grid-cols-3">
+			<Card>
+				<CardHeader className="pb-2">
+					<CardDescription>Pending Shops</CardDescription>
+					<CardTitle className="text-2xl">{rows.length}</CardTitle>
+				</CardHeader>
+			</Card>
+			<Card>
+				<CardHeader className="pb-2">
+					<CardDescription>Total Pending Udhar</CardDescription>
+					<CardTitle className="text-2xl">
+						{formatPaiseToINR(totalPaise)}
+					</CardTitle>
+				</CardHeader>
+			</Card>
+			<Card>
+				<CardHeader className="pb-2">
+					<CardDescription>Collected Today</CardDescription>
+					<CardTitle className="text-2xl">
+						{formatPaiseToINR(collectedTodayPaise)}
+					</CardTitle>
+				</CardHeader>
+			</Card>
+		</div>
+	);
+}
+
+function BillsSummaryCards({ bills }: { bills: RecentBillRow[] }) {
+	let totalPaise = 0;
+	let poCount = 0;
+	let directCount = 0;
+	for (const bill of bills) {
+		totalPaise += bill.totalAmountPaise;
+		if (bill.saleSource === "PRE_ORDER") {
+			poCount += 1;
+		} else {
+			directCount += 1;
+		}
+	}
+	return (
+		<div className="grid gap-4 sm:grid-cols-4">
+			<Card>
+				<CardHeader className="pb-2">
+					<CardDescription>Recent Bills</CardDescription>
+					<CardTitle className="text-2xl">{bills.length}</CardTitle>
+				</CardHeader>
+			</Card>
+			<Card>
+				<CardHeader className="pb-2">
+					<CardDescription>Total Value</CardDescription>
+					<CardTitle className="text-2xl">
+						{formatPaiseToINR(totalPaise)}
+					</CardTitle>
+				</CardHeader>
+			</Card>
+			<Card>
+				<CardHeader className="pb-2">
+					<CardDescription>Pre-Order Bills</CardDescription>
+					<CardTitle className="text-2xl">{poCount}</CardTitle>
+				</CardHeader>
+			</Card>
+			<Card>
+				<CardHeader className="pb-2">
+					<CardDescription>Direct Bills</CardDescription>
+					<CardTitle className="text-2xl">{directCount}</CardTitle>
+				</CardHeader>
+			</Card>
+		</div>
+	);
+}
+
+function EmployeeUnavailableState({
+	error,
+	isOwnerOrAdmin,
+}: {
+	error: unknown;
+	isOwnerOrAdmin: boolean;
+}) {
+	return (
+		<div className="mx-auto max-w-md space-y-4 p-8 text-center">
+			<div>
+				<h1 className="text-xl font-bold">Employee Dashboard Unavailable</h1>
+				<p className="text-muted-foreground mt-2 text-sm">
+					{error instanceof ApiClientError
+						? error.message
+						: "Link this login to an Employee profile first."}
+				</p>
+			</div>
+			<div className="flex flex-wrap justify-center gap-2">
+				<Link href={"/employee/shops" as Route}>
+					<Button size="sm" type="button">
+						Open Shops
+					</Button>
+				</Link>
+				{isOwnerOrAdmin ? (
+					<Link href={"/owner/employees" as Route}>
+						<Button size="sm" type="button" variant="outline">
+							Link in Employees
+						</Button>
+					</Link>
+				) : null}
+			</div>
+		</div>
+	);
+}
+
+function EmployeeHeaderActions({
+	onAddShop,
+	onStatDateChange,
+	preOrdersBadge,
+	statDate,
+	todayKey,
+}: {
+	onAddShop: () => void;
+	onStatDateChange: (value: string) => void;
+	preOrdersBadge: string;
+	statDate: string;
+	todayKey: string;
+}) {
+	return (
+		<div className="flex flex-wrap items-center gap-2">
+			<Input
+				aria-label="Dashboard date"
+				className="w-40"
+				max={todayKey}
+				onChange={(e) => {
+					if (e.target.value) {
+						onStatDateChange(e.target.value);
+					}
+				}}
+				type="date"
+				value={statDate}
+			/>
+			<Link href={"/employee/visits" as Route}>
+				<Button size="sm" type="button" variant="outline">
+					<MapPinIcon className="mr-1.5 size-4" />
+					My Visits
+				</Button>
+			</Link>
+			<Link href={"/employee/pre-orders" as Route}>
+				<Button size="sm" type="button" variant="outline">
+					<ShoppingBagIcon className="mr-1.5 size-4" />
+					Pre-Orders{preOrdersBadge}
+				</Button>
+			</Link>
+			<Button onClick={onAddShop} size="sm" type="button">
+				<PlusIcon className="mr-1.5 size-4" />
+				Add Shop
+			</Button>
+		</div>
+	);
+}
+
+function CollectUdharDialog({
+	amountRupees,
+	collectTarget,
+	isPending,
+	mode,
+	note,
+	onAmountChange,
+	onClose,
+	onModeChange,
+	onNoteChange,
+	onSubmit,
+}: {
+	amountRupees: string;
+	collectTarget: UdharEntry | null;
+	isPending: boolean;
+	mode: CollectionPaymentMode;
+	note: string;
+	onAmountChange: (value: string) => void;
+	onClose: () => void;
+	onModeChange: (value: CollectionPaymentMode) => void;
+	onNoteChange: (value: string) => void;
+	onSubmit: (e: React.FormEvent<HTMLFormElement>) => Promise<void>;
+}) {
+	return (
+		<Dialog
+			onOpenChange={(open) => {
+				if (!open) {
+					onClose();
+				}
+			}}
+			open={Boolean(collectTarget)}
+		>
+			<DialogContent>
+				<DialogHeader>
+					<DialogTitle>
+						Collect Udhar — {collectTarget?.customer?.shopName}
+					</DialogTitle>
+					<DialogDescription>
+						Pending balance:{" "}
+						{formatPaiseToINR(collectTarget?.balancePaise ?? 0)}
+					</DialogDescription>
+				</DialogHeader>
+				<form className="space-y-4" onSubmit={onSubmit}>
+					<div className="space-y-1.5">
+						<Label htmlFor="col-amt">Amount (₹)</Label>
+						<Input
+							id="col-amt"
+							min="0.01"
+							onChange={(e) => onAmountChange(e.target.value)}
+							placeholder={
+								collectTarget
+									? (collectTarget.balancePaise / 100).toFixed(2)
+									: "0.00"
+							}
+							step="0.01"
+							type="number"
+							value={amountRupees}
+						/>
+					</div>
+					<div className="space-y-1.5">
+						<Label htmlFor="col-mode">Mode</Label>
+						<Select
+							onValueChange={(value) => {
+								if (value) {
+									onModeChange(value as CollectionPaymentMode);
+								}
+							}}
+							value={mode}
+						>
+							<SelectTrigger className="w-full" id="col-mode">
+								<SelectValue placeholder="Mode">
+									{MODE_LABELS[mode]}
+								</SelectValue>
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="CASH">Cash (Add to my due)</SelectItem>
+								<SelectItem value="WORKER_UPI">
+									Personal UPI (Add to my due)
+								</SelectItem>
+								<SelectItem value="WAREHOUSE_UPI">
+									Warehouse UPI (Direct)
+								</SelectItem>
+							</SelectContent>
+						</Select>
+					</div>
+					<div className="space-y-1.5">
+						<Label htmlFor="col-note">Note (optional)</Label>
+						<Input
+							id="col-note"
+							onChange={(e) => onNoteChange(e.target.value)}
+							placeholder="Reference..."
+							value={note}
+						/>
+					</div>
+					<DialogFooter>
+						<Button onClick={onClose} type="button" variant="outline">
+							Cancel
+						</Button>
+						<Button disabled={isPending} type="submit">
+							{isPending ? "Saving..." : "Record Collection"}
+						</Button>
+					</DialogFooter>
+				</form>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+function EmployeeUdharSection({
+	collectedTodayPaise,
+	isStandalone,
+	onCollect,
+	todayCollections,
+	udharRows,
+}: {
+	collectedTodayPaise: number;
+	isStandalone: boolean;
+	onCollect: (row: UdharEntry) => void;
+	todayCollections: TodayCollectionRow[];
+	udharRows: UdharEntry[];
+}) {
+	return (
+		<>
+			{isStandalone ? (
+				<UdharSummaryCards
+					collectedTodayPaise={collectedTodayPaise}
+					rows={udharRows}
+				/>
+			) : null}
+			<TodayCollectionsCard rows={todayCollections} />
+			<MarketUdharCard
+				onCollect={onCollect}
+				rows={udharRows}
+				showSearch={isStandalone}
+			/>
+		</>
+	);
+}
+
+function EmployeeBillsSection({
+	bills,
+	isStandalone,
+}: {
+	bills: RecentBillRow[];
+	isStandalone: boolean;
+}) {
+	return (
+		<>
+			{isStandalone ? <BillsSummaryCards bills={bills} /> : null}
+			<RecentBillsCard bills={bills} showSearch={isStandalone} />
+		</>
+	);
+}
+
 export default function EmployeeDashboardView({
 	section = "overview",
 }: EmployeeDashboardViewProps) {
 	const todayKey = getTodayDateKey();
 	const [statDate, setStatDate] = useState(todayKey);
+	const [isAddShopOpen, setIsAddShopOpen] = useState(false);
 	const { data: accessData } = useAccess();
 	const assignedWarehouses = accessData?.data.assignedWarehouses ?? [];
+	const isOwnerOrAdmin = accessData?.data.isOwnerOrAdmin ?? false;
 	const { data, isError, isPending, error } = useEmployeeDashboard({
 		statDate,
 	});
@@ -784,14 +1107,7 @@ export default function EmployeeDashboardView({
 
 	if (isError || !dashboard) {
 		return (
-			<div className="mx-auto max-w-md p-8 text-center">
-				<h1 className="text-xl font-bold">Employee Dashboard Unavailable</h1>
-				<p className="text-muted-foreground mt-2 text-sm">
-					{error instanceof ApiClientError
-						? error.message
-						: "Link this login to an Employee profile first."}
-				</p>
-			</div>
+			<EmployeeUnavailableState error={error} isOwnerOrAdmin={isOwnerOrAdmin} />
 		);
 	}
 
@@ -822,32 +1138,13 @@ export default function EmployeeDashboardView({
 					<AssignedWarehouseBadges assignedWarehouses={assignedWarehouses} />
 				</div>
 				{showOverview ? (
-					<div className="flex flex-wrap items-center gap-2">
-						<Input
-							aria-label="Dashboard date"
-							className="w-40"
-							max={todayKey}
-							onChange={(e) => {
-								if (e.target.value) {
-									setStatDate(e.target.value);
-								}
-							}}
-							type="date"
-							value={statDate}
-						/>
-						<Link href={"/employee/visits" as Route}>
-							<Button size="sm" type="button" variant="outline">
-								<MapPinIcon className="mr-1.5 size-4" />
-								My Visits
-							</Button>
-						</Link>
-						<Link href={"/employee/pre-orders" as Route}>
-							<Button size="sm" type="button" variant="outline">
-								<ShoppingBagIcon className="mr-1.5 size-4" />
-								Pre-Orders{preOrdersBadge}
-							</Button>
-						</Link>
-					</div>
+					<EmployeeHeaderActions
+						onAddShop={() => setIsAddShopOpen(true)}
+						onStatDateChange={setStatDate}
+						preOrdersBadge={preOrdersBadge}
+						statDate={statDate}
+						todayKey={todayKey}
+					/>
 				) : null}
 			</div>
 
@@ -862,113 +1159,47 @@ export default function EmployeeDashboardView({
 			) : null}
 
 			{showUdhar ? (
-				<>
-					<TodayCollectionsCard rows={todayCollections} />
-					<MarketUdharCard
-						onCollect={setCollectTarget}
-						rows={dashboard.marketUdhar}
-						showSearch={section === "udhar"}
-					/>
-				</>
-			) : null}
-
-			{showBills ? (
-				<RecentBillsCard
-					bills={dashboard.recentBills}
-					showSearch={section === "bills"}
+				<EmployeeUdharSection
+					collectedTodayPaise={dashboard.today.creditCollectedPaise}
+					isStandalone={section === "udhar"}
+					onCollect={setCollectTarget}
+					todayCollections={todayCollections}
+					udharRows={dashboard.marketUdhar}
 				/>
 			) : null}
 
-			<Dialog
-				onOpenChange={(open) => {
-					if (!open) {
-						setCollectTarget(null);
-					}
-				}}
-				open={Boolean(collectTarget)}
-			>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>
-							Collect Udhar — {collectTarget?.customer?.shopName}
-						</DialogTitle>
-						<DialogDescription>
-							Pending balance:{" "}
-							{formatPaiseToINR(collectTarget?.balancePaise ?? 0)}
-						</DialogDescription>
-					</DialogHeader>
-					<form className="space-y-4" onSubmit={handleCollect}>
-						<div className="space-y-1.5">
-							<Label htmlFor="col-amt">Amount (₹)</Label>
-							<Input
-								id="col-amt"
-								min="0.01"
-								onChange={(e) => setAmountRupees(e.target.value)}
-								placeholder={
-									collectTarget
-										? (collectTarget.balancePaise / 100).toFixed(2)
-										: "0.00"
-								}
-								step="0.01"
-								type="number"
-								value={amountRupees}
-							/>
-						</div>
-						<div className="space-y-1.5">
-							<Label htmlFor="col-mode">Mode</Label>
-							<Select
-								onValueChange={(value) => {
-									if (value) {
-										setMode(value as CollectionPaymentMode);
-									}
-								}}
-								value={mode}
-							>
-								<SelectTrigger className="w-full" id="col-mode">
-									<SelectValue placeholder="Mode">
-										{MODE_LABELS[mode]}
-									</SelectValue>
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="CASH">Cash (Add to my due)</SelectItem>
-									<SelectItem value="WORKER_UPI">
-										Personal UPI (Add to my due)
-									</SelectItem>
-									<SelectItem value="WAREHOUSE_UPI">
-										Warehouse UPI (Direct)
-									</SelectItem>
-								</SelectContent>
-							</Select>
-						</div>
-						<div className="space-y-1.5">
-							<Label htmlFor="col-note">Note (optional)</Label>
-							<Input
-								id="col-note"
-								onChange={(e) => setNote(e.target.value)}
-								placeholder="Reference..."
-								value={note}
-							/>
-						</div>
-						<DialogFooter>
-							<Button
-								onClick={() => setCollectTarget(null)}
-								type="button"
-								variant="outline"
-							>
-								Cancel
-							</Button>
-							<Button disabled={collectMutation.isPending} type="submit">
-								{collectMutation.isPending ? "Saving..." : "Record Collection"}
-							</Button>
-						</DialogFooter>
-					</form>
-				</DialogContent>
-			</Dialog>
+			{showBills ? (
+				<EmployeeBillsSection
+					bills={dashboard.recentBills}
+					isStandalone={section === "bills"}
+				/>
+			) : null}
+
+			<CollectUdharDialog
+				amountRupees={amountRupees}
+				collectTarget={collectTarget}
+				isPending={collectMutation.isPending}
+				mode={mode}
+				note={note}
+				onAmountChange={setAmountRupees}
+				onClose={() => setCollectTarget(null)}
+				onModeChange={setMode}
+				onNoteChange={setNote}
+				onSubmit={handleCollect}
+			/>
 
 			<CreateSaleDialog
 				bucket={saleBucket}
 				onClose={() => setSaleBucket(null)}
 				onSaleCreated={handleSaleCreated}
+			/>
+
+			<EmployeeShopDialog
+				defaultEmployeeId={dashboard.employee._id}
+				defaultWarehouseId={assignedWarehouses[0]?.warehouseId}
+				key={isAddShopOpen ? "emp-add-shop" : "emp-shop-closed"}
+				onOpenChange={setIsAddShopOpen}
+				open={isAddShopOpen}
 			/>
 		</div>
 	);

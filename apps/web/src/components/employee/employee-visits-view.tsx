@@ -37,6 +37,7 @@ import {
 	MapIcon,
 	MapPinIcon,
 	NavigationIcon,
+	PlusIcon,
 	ShoppingBagIcon,
 	StoreIcon,
 	XCircleIcon,
@@ -44,6 +45,7 @@ import {
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { toast } from "sonner";
+import { EmployeeShopDialog } from "@/components/employee/employee-shop-dialog";
 import { PreOrderDialog } from "@/components/owner/pre-orders/pre-order-dialog";
 import { useAccess } from "@/hooks/use-access";
 import { useNearbyCustomers } from "@/hooks/use-customers";
@@ -370,6 +372,7 @@ export default function EmployeeVisitsView() {
 		lng: number;
 	} | null>(null);
 	const [isLocating, setIsLocating] = useState(false);
+	const [isAddShopOpen, setIsAddShopOpen] = useState(false);
 	const [preOrderTarget, setPreOrderTarget] = useState<{
 		customerId: string;
 		warehouseId: string;
@@ -519,12 +522,18 @@ export default function EmployeeVisitsView() {
 
 	return (
 		<div className="space-y-6">
-			<div>
-				<h1 className="text-2xl font-bold">My Visits &amp; Nearby Shops</h1>
-				<p className="text-muted-foreground text-sm">
-					Your assigned area zone, today&apos;s beat ({todayKey}), and live GPS
-					lookup.
-				</p>
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<div>
+					<h1 className="text-2xl font-bold">My Visits &amp; Nearby Shops</h1>
+					<p className="text-muted-foreground text-sm">
+						Your assigned area zone, today&apos;s beat ({todayKey}), and live
+						GPS lookup.
+					</p>
+				</div>
+				<Button onClick={() => setIsAddShopOpen(true)} size="sm" type="button">
+					<PlusIcon className="mr-1.5 size-4" />
+					Add Shop
+				</Button>
 			</div>
 
 			<AssignedZoneCard
@@ -605,6 +614,14 @@ export default function EmployeeVisitsView() {
 				open={Boolean(preOrderTarget)}
 				showDriverSelect={false}
 				warehouses={warehouses}
+			/>
+
+			<EmployeeShopDialog
+				defaultEmployeeId={accessData?.data.employeeId ?? undefined}
+				defaultWarehouseId={defaultWarehouseId}
+				key={isAddShopOpen ? "visit-add-shop" : "visit-shop-closed"}
+				onOpenChange={setIsAddShopOpen}
+				open={isAddShopOpen}
 			/>
 		</div>
 	);

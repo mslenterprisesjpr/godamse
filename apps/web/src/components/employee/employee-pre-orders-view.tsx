@@ -19,6 +19,7 @@ import {
 import { NavigationIcon, PlusIcon, ReceiptIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { EmployeeShopDialog } from "@/components/employee/employee-shop-dialog";
 import { PreOrderDialog } from "@/components/owner/pre-orders/pre-order-dialog";
 import { CreateSaleDialog } from "@/components/owner/sales/create-sale-dialog";
 import { useAccess } from "@/hooks/use-access";
@@ -85,6 +86,7 @@ function EmployeePreOrderCard({ onConvert, order }: OrderCardProps) {
 
 export default function EmployeePreOrdersView() {
 	const [isBookOpen, setIsBookOpen] = useState(false);
+	const [isAddShopOpen, setIsAddShopOpen] = useState(false);
 	const [convertOrder, setConvertOrder] = useState<PreOrderRecord | null>(null);
 
 	const { data: accessData } = useAccess();
@@ -134,10 +136,20 @@ export default function EmployeePreOrdersView() {
 						pre-orders.
 					</p>
 				</div>
-				<Button onClick={() => setIsBookOpen(true)} type="button">
-					<PlusIcon className="mr-1.5 size-4" />
-					Book Pre-Order
-				</Button>
+				<div className="flex flex-wrap gap-2">
+					<Button
+						onClick={() => setIsAddShopOpen(true)}
+						type="button"
+						variant="outline"
+					>
+						<PlusIcon className="mr-1.5 size-4" />
+						Add Shop
+					</Button>
+					<Button onClick={() => setIsBookOpen(true)} type="button">
+						<PlusIcon className="mr-1.5 size-4" />
+						Book Pre-Order
+					</Button>
+				</div>
 			</div>
 
 			<Tabs defaultValue="assigned">
@@ -225,6 +237,14 @@ export default function EmployeePreOrdersView() {
 				onClose={() => setConvertOrder(null)}
 				onSaleCreated={() => setConvertOrder(null)}
 				preOrder={convertOrder}
+			/>
+
+			<EmployeeShopDialog
+				defaultEmployeeId={employeeId || undefined}
+				defaultWarehouseId={defaultWarehouseId || undefined}
+				key={isAddShopOpen ? "po-add-shop" : "po-shop-closed"}
+				onOpenChange={setIsAddShopOpen}
+				open={isAddShopOpen}
 			/>
 		</div>
 	);
