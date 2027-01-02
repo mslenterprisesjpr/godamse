@@ -19,6 +19,7 @@ import { employeeRoutes } from "./routes/employee.route";
 import { expenseRoutes } from "./routes/expense.route";
 import { inventoryRoutes } from "./routes/inventory.route";
 import { invoiceRoutes } from "./routes/invoice.route";
+import { preOrderRoutes } from "./routes/pre-order.route";
 import { productRoutes } from "./routes/product.route";
 import { purchaseRoutes } from "./routes/purchase.route";
 import { saleRoutes } from "./routes/sale.route";
@@ -74,6 +75,7 @@ const v1Routes = new Hono<AppEnv>()
 	.route("/inventory", inventoryRoutes)
 	.route("/transfers", transferRoutes)
 	.route("/buckets", bucketRoutes)
+	.route("/pre-orders", preOrderRoutes)
 	.route("/sales", saleRoutes)
 	.route("/invoices", invoiceRoutes)
 	.route("/collections", collectionRoutes)

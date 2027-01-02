@@ -4,6 +4,9 @@ import mongoose from "mongoose";
 
 const { Schema, model } = mongoose;
 
+export const SALE_SOURCES = ["DIRECT", "PRE_ORDER"] as const;
+export type SaleSource = (typeof SALE_SOURCES)[number];
+
 export const SALE_PAYMENT_MODES = [
 	"CASH",
 	"WORKER_UPI",
@@ -77,6 +80,21 @@ const saleSchema = new Schema(
 		customerAddress: { type: String, default: null },
 		billNo: { type: String, required: true },
 		billToken: { type: String, required: true },
+		saleSource: {
+			type: String,
+			enum: SALE_SOURCES,
+			required: true,
+			default: "DIRECT",
+		},
+		preOrderId: { type: String, ref: "PreOrder", default: null },
+		preOrderNo: { type: String, default: null },
+		preOrderDate: { type: String, default: null },
+		preOrderTakenByEmployeeId: {
+			type: String,
+			ref: "Employee",
+			default: null,
+		},
+		preOrderTakenByEmployeeName: { type: String, default: null },
 		saleDate: { type: String, required: true },
 		soldAt: { type: Date, required: true, default: Date.now },
 		items: { type: [saleItemSchema], required: true, default: [] },
@@ -111,6 +129,14 @@ saleSchema.index(
 saleSchema.index({ billToken: 1 }, { unique: true });
 saleSchema.index({ orgId: 1, billNo: 1 }, { unique: true });
 saleSchema.index({ orgId: 1, saleDate: -1, employeeId: 1 });
+saleSchema.index({ orgId: 1, saleSource: 1, saleDate: -1 });
+saleSchema.index(
+	{ orgId: 1, preOrderId: 1 },
+	{
+		unique: true,
+		partialFilterExpression: { preOrderId: { $type: "string" } },
+	}
+);
 
 export type SaleDocument = InferSchemaType<typeof saleSchema>;
 

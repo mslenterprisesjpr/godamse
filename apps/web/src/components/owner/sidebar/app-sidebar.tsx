@@ -95,6 +95,10 @@ const OWNER_NAV_ITEMS: OwnerNavItem[] = [
 		icon: <ClipboardListIcon />,
 		items: [
 			{
+				title: "Pre-Orders",
+				url: "/owner/pre-orders",
+			},
+			{
 				title: "Dispatch & Sales",
 				url: "/owner/sales",
 			},

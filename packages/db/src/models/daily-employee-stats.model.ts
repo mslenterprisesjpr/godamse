@@ -20,6 +20,8 @@ const dailyEmployeeStatsSchema = new Schema(
 		grossProfitPaise: { type: Number, required: true, default: 0 },
 		qtySold: { type: Number, required: true, default: 0 },
 		billCount: { type: Number, required: true, default: 0 },
+		preOrderBillCount: { type: Number, required: true, default: 0 },
+		directBillCount: { type: Number, required: true, default: 0 },
 		cashPaise: { type: Number, required: true, default: 0 },
 		workerUpiPaise: { type: Number, required: true, default: 0 },
 		warehouseUpiPaise: { type: Number, required: true, default: 0 },

@@ -63,7 +63,21 @@ import type {
 	EmployeeBucketRecord,
 	SalePaymentMode,
 	SaleRecord,
+	SaleSource,
 } from "@/services/sales.service";
+
+const SALE_SOURCE_FILTER_LABELS: Record<string, string> = {
+	__all__: "All Sources",
+	PRE_ORDER: "Pre-Order Bills",
+	DIRECT: "Direct (Spot) Bills",
+};
+
+const toSaleSourceFilter = (value: string): SaleSource | undefined => {
+	if (value === "PRE_ORDER" || value === "DIRECT") {
+		return value;
+	}
+	return undefined;
+};
 
 const PAYMENT_LABELS: Record<SalePaymentMode, string> = {
 	CASH: "Cash",
@@ -151,6 +165,20 @@ function SaleShareSheet({ onClose, sale }: SaleShareSheetProps) {
 									<div className="col-span-2">
 										<p className="text-muted-foreground text-xs">Shop GSTIN</p>
 										<p className="font-medium">{sale.customerGstin}</p>
+									</div>
+								) : null}
+								{sale.saleSource === "PRE_ORDER" && sale.preOrderNo ? (
+									<div className="col-span-2 rounded-md border p-2 text-xs">
+										<p className="font-medium">
+											Pre-Order: {sale.preOrderNo}
+											{sale.preOrderDate
+												? ` · Booked ${sale.preOrderDate}`
+												: ""}
+										</p>
+										<p className="text-muted-foreground">
+											Booked by: {sale.preOrderTakenByEmployeeName ?? "—"} ·
+											Delivered by: {sale.employeeName}
+										</p>
 									</div>
 								) : null}
 								<div>
@@ -269,6 +297,7 @@ export default function SalesView({ lockedWarehouseId }: SalesViewProps = {}) {
 	);
 	const [filterEmployeeId, setFilterEmployeeId] = useState("__all__");
 	const [filterCustomerGst, setFilterCustomerGst] = useState("__all__");
+	const [filterSaleSource, setFilterSaleSource] = useState("__all__");
 	const [dateRange, setDateRange] = useState<DateRangeValue>({});
 	const [isDispatchOpen, setIsDispatchOpen] = useState(false);
 	const [activeSaleBucket, setActiveSaleBucket] =
@@ -305,6 +334,7 @@ export default function SalesView({ lockedWarehouseId }: SalesViewProps = {}) {
 		warehouseId: resolvedWarehouseId,
 		employeeId: filterEmployeeId === "__all__" ? undefined : filterEmployeeId,
 		customerGstFilter: toCustomerGstFilter(filterCustomerGst),
+		saleSource: toSaleSourceFilter(filterSaleSource),
 		fromDate: dateRange.fromDate,
 		toDate: dateRange.toDate,
 		limit: 50,
@@ -400,6 +430,21 @@ export default function SalesView({ lockedWarehouseId }: SalesViewProps = {}) {
 						<SelectItem value="without_gstin">
 							Without Shop GSTIN (B2C)
 						</SelectItem>
+					</SelectContent>
+				</Select>
+				<Select
+					onValueChange={(value) => setFilterSaleSource(value ?? "__all__")}
+					value={filterSaleSource}
+				>
+					<SelectTrigger className="w-48">
+						<SelectValue placeholder="All Sources">
+							{SALE_SOURCE_FILTER_LABELS[filterSaleSource] ?? "All Sources"}
+						</SelectValue>
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="__all__">All Sources</SelectItem>
+						<SelectItem value="PRE_ORDER">Pre-Order Bills</SelectItem>
+						<SelectItem value="DIRECT">Direct (Spot) Bills</SelectItem>
 					</SelectContent>
 				</Select>
 			</div>
@@ -522,7 +567,19 @@ export default function SalesView({ lockedWarehouseId }: SalesViewProps = {}) {
 											sales.map((sale) => (
 												<TableRow key={sale._id}>
 													<TableCell className="font-medium">
-														{sale.billNo}
+														<div>{sale.billNo}</div>
+														{sale.saleSource === "PRE_ORDER" &&
+														sale.preOrderNo ? (
+															<Badge
+																className="mt-1 text-[10px]"
+																variant="outline"
+															>
+																{sale.preOrderNo}
+																{sale.preOrderDate
+																	? ` · ${sale.preOrderDate}`
+																	: ""}
+															</Badge>
+														) : null}
 													</TableCell>
 													<TableCell>{sale.saleDate}</TableCell>
 													<TableCell>

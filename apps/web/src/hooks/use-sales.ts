@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { customerQueryKeys } from "@/hooks/use-customers";
 import { inventoryQueryKeys } from "@/hooks/use-inventory";
+import { preOrderQueryKeys } from "@/hooks/use-pre-orders";
 import type {
 	CreateSalePayload,
 	DispatchBucketPayload,
@@ -61,6 +62,7 @@ export const useCreateSale = () => {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: salesQueryKeys.all });
 			queryClient.invalidateQueries({ queryKey: customerQueryKeys.all });
+			queryClient.invalidateQueries({ queryKey: preOrderQueryKeys.all });
 		},
 	});
 };

@@ -13,6 +13,7 @@ import {
 	ClipboardListIcon,
 	LayoutDashboardIcon,
 	ReceiptIcon,
+	ShoppingBagIcon,
 	UserIcon,
 	UsersIcon,
 	WalletIcon,
@@ -53,6 +54,11 @@ export function WarehouseSidebar({
 			title: "Staff (Active / Past)",
 			url: `${base}/employees`,
 			icon: <UsersIcon />,
+		},
+		{
+			title: "Pre-Orders",
+			url: `${base}/pre-orders`,
+			icon: <ShoppingBagIcon />,
 		},
 		{
 			title: "Dispatch & Sales",

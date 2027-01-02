@@ -1,5 +1,8 @@
 import { BUCKET_STATUSES } from "@godamse/db/models/employee-bucket.model";
-import { SALE_PAYMENT_MODES } from "@godamse/db/models/sale.model";
+import {
+	SALE_PAYMENT_MODES,
+	SALE_SOURCES,
+} from "@godamse/db/models/sale.model";
 import { isValidDateKey } from "@godamse/utils";
 import { z } from "zod";
 
@@ -64,6 +67,7 @@ export const createSaleSchema = z
 	.object({
 		bucketId: z.string().trim().min(1, "Open bucket is required"),
 		customerId: z.string().trim().min(1).optional(),
+		preOrderId: z.string().trim().min(1).optional(),
 		items: z.array(saleItemInputSchema).min(1, "Add at least one product line"),
 		payments: z
 			.array(salePaymentInputSchema)
@@ -89,6 +93,7 @@ export const listSalesQuerySchema = z.object({
 	employeeId: z.string().trim().optional(),
 	customerId: z.string().trim().optional(),
 	customerGstFilter: z.enum(CUSTOMER_GST_FILTERS).optional(),
+	saleSource: z.enum(SALE_SOURCES).optional(),
 	fromDate: dateKeySchema.optional(),
 	toDate: dateKeySchema.optional(),
 	page: z.coerce.number().int().positive().default(1),

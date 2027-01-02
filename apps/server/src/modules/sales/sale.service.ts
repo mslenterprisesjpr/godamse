@@ -5,6 +5,7 @@ import { CustomerBalance } from "@godamse/db/models/customer-balance.model";
 import { CustomerLedger } from "@godamse/db/models/customer-ledger.model";
 import { DailyEmployeeStats } from "@godamse/db/models/daily-employee-stats.model";
 import { EmployeeBucket } from "@godamse/db/models/employee-bucket.model";
+import { PreOrder } from "@godamse/db/models/pre-order.model";
 import { Sale } from "@godamse/db/models/sale.model";
 import { Warehouse } from "@godamse/db/models/warehouse.model";
 import { generateId, getTodayDateKey } from "@godamse/utils";
@@ -268,6 +269,75 @@ const allocateSaleItemsFromBucket = (
 	};
 };
 
+type SalePreOrderSnapshot = {
+	preOrderDate: string | null;
+	preOrderId: string | null;
+	preOrderNo: string | null;
+	preOrderTakenByEmployeeId: string | null;
+	preOrderTakenByEmployeeName: string | null;
+	saleSource: "DIRECT" | "PRE_ORDER";
+};
+
+const linkPreOrderForSaleInTx = async (
+	params: {
+		actorUserId: string;
+		deliveredAt: Date;
+		employeeId: string;
+		employeeName: string;
+		orgId: string;
+		preOrderId?: string;
+		saleId: string;
+		warehouseId: string;
+	},
+	session: ClientSession
+): Promise<SalePreOrderSnapshot> => {
+	if (!params.preOrderId) {
+		return {
+			saleSource: "DIRECT",
+			preOrderId: null,
+			preOrderNo: null,
+			preOrderDate: null,
+			preOrderTakenByEmployeeId: null,
+			preOrderTakenByEmployeeName: null,
+		};
+	}
+
+	const linkedPreOrder = await PreOrder.findOneAndUpdate(
+		{
+			_id: params.preOrderId,
+			orgId: params.orgId,
+			warehouseId: params.warehouseId,
+			status: { $in: ["PENDING", "ASSIGNED"] },
+		},
+		{
+			$set: {
+				status: "DELIVERED",
+				saleId: params.saleId,
+				deliveredAt: params.deliveredAt,
+				deliveredByEmployeeId: params.employeeId,
+				deliveredByEmployeeName: params.employeeName,
+				updatedBy: params.actorUserId,
+			},
+		},
+		{ new: false, session }
+	).lean();
+
+	if (!linkedPreOrder) {
+		throw new HTTPException(409, {
+			message: "Pre-order not found or already delivered/cancelled",
+		});
+	}
+
+	return {
+		saleSource: "PRE_ORDER",
+		preOrderId: linkedPreOrder._id,
+		preOrderNo: linkedPreOrder.orderNo,
+		preOrderDate: linkedPreOrder.orderDate,
+		preOrderTakenByEmployeeId: linkedPreOrder.takenByEmployeeId ?? null,
+		preOrderTakenByEmployeeName: linkedPreOrder.takenByEmployeeName ?? null,
+	};
+};
+
 const recordCreditSale = async (
 	params: {
 		actorUserId: string;
@@ -428,6 +498,19 @@ const runCreateSaleTx = async (
 	const billNo = await generateNextBillNo(orgId, saleDate, session);
 	const billToken = generateBillToken();
 	const saleId = generateId();
+	const preOrderSnapshot = await linkPreOrderForSaleInTx(
+		{
+			orgId,
+			warehouseId: bucket.warehouseId,
+			preOrderId: input.preOrderId,
+			saleId,
+			deliveredAt: now,
+			employeeId: bucket.employeeId,
+			employeeName: bucket.employeeName,
+			actorUserId,
+		},
+		session
+	);
 
 	await Sale.create(
 		[
@@ -443,6 +526,7 @@ const runCreateSaleTx = async (
 				...buildSaleCustomerSnapshot(customer),
 				billNo,
 				billToken,
+				...preOrderSnapshot,
 				saleDate,
 				soldAt: now,
 				items: saleItems,
@@ -502,6 +586,8 @@ const runCreateSaleTx = async (
 				grossProfitPaise: totals.grossProfitPaise,
 				qtySold: totals.totalQty,
 				billCount: 1,
+				preOrderBillCount: preOrderSnapshot.saleSource === "PRE_ORDER" ? 1 : 0,
+				directBillCount: preOrderSnapshot.saleSource === "DIRECT" ? 1 : 0,
 				cashPaise: paymentSplit.cashPaise,
 				workerUpiPaise: paymentSplit.workerUpiPaise,
 				warehouseUpiPaise: paymentSplit.warehouseUpiPaise,
@@ -584,6 +670,9 @@ export const listSales = async (orgId: string, query: ListSalesQuery) => {
 	}
 	if (query.customerId) {
 		filter.customerId = query.customerId;
+	}
+	if (query.saleSource) {
+		filter.saleSource = query.saleSource;
 	}
 	if (query.customerGstFilter === "with_gstin") {
 		filter.customerGstin = { $type: "string", $ne: "" };

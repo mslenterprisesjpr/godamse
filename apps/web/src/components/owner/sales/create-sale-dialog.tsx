@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@godamse/ui/components/badge";
 import { Button } from "@godamse/ui/components/button";
 import {
 	Dialog,
@@ -20,13 +21,14 @@ import {
 } from "@godamse/ui/components/select";
 import { formatPaiseToINR, rupeesToPaise } from "@godamse/utils";
 import { PlusIcon, Trash2Icon, UserPlusIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { QuickAddCustomerDialog } from "@/components/owner/sales/quick-add-customer-dialog";
 import { useCustomers } from "@/hooks/use-customers";
 import { useCreateSale } from "@/hooks/use-sales";
 import { ApiClientError } from "@/lib/api";
 import type { CustomerRecord } from "@/services/customer.service";
+import type { PreOrderRecord } from "@/services/pre-order.service";
 import type {
 	BucketProductSummary,
 	EmployeeBucketRecord,
@@ -231,12 +233,14 @@ type CreateSaleDialogProps = {
 	bucket: EmployeeBucketRecord | null;
 	onClose: () => void;
 	onSaleCreated: (sale: SaleRecord) => void;
+	preOrder?: PreOrderRecord | null;
 };
 
 export function CreateSaleDialog({
 	bucket,
 	onClose,
 	onSaleCreated,
+	preOrder = null,
 }: CreateSaleDialogProps) {
 	const availableProducts = (bucket?.productSummary ?? []).filter(
 		(item) => item.qtyRemaining > 0
@@ -262,6 +266,45 @@ export function CreateSaleDialog({
 		customers.map((cust) => [cust._id, `${cust.shopName} (${cust.name})`])
 	);
 	const createSaleMutation = useCreateSale();
+
+	useEffect(() => {
+		if (!(bucket && preOrder)) {
+			return;
+		}
+		const bucketProductMap = new Map(
+			bucket.productSummary
+				.filter((item) => item.qtyRemaining > 0)
+				.map((item) => [item.productId, item])
+		);
+		const prefilledLines = preOrder.items
+			.filter((item) => bucketProductMap.has(item.productId))
+			.map((item) => {
+				const bp = bucketProductMap.get(item.productId);
+				const pricePaise =
+					item.expectedPricePaise ?? bp?.defaultSellingPricePaise ?? null;
+				return {
+					id: makeId(),
+					productId: item.productId,
+					qty: String(item.qtyOrdered),
+					priceRupees: pricePaise === null ? "" : String(pricePaise / 100),
+				};
+			});
+
+		setClientRequestId(makeId());
+		setCustomerId(preOrder.customerId);
+		if (prefilledLines.length < preOrder.items.length) {
+			toast.warning(
+				"Some pre-order items are not available in this bucket right now."
+			);
+		}
+		setLines(
+			prefilledLines.length > 0
+				? prefilledLines
+				: [{ id: makeId(), productId: "", qty: "1", priceRupees: "" }]
+		);
+		setPayments([{ id: makeId(), mode: "CASH", amountRupees: "" }]);
+		setNote(preOrder.note ?? "");
+	}, [bucket, preOrder]);
 
 	const totals = lines.reduce(
 		(acc, line) => {
@@ -356,6 +399,7 @@ export function CreateSaleDialog({
 			const response = await createSaleMutation.mutateAsync({
 				bucketId: bucket._id,
 				customerId: resolvedCustomerId,
+				preOrderId: preOrder?._id,
 				items,
 				payments: finalPayments,
 				note: note.trim() || undefined,
@@ -386,7 +430,14 @@ export function CreateSaleDialog({
 			>
 				<DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
 					<DialogHeader>
-						<DialogTitle>New Final Sale — {bucket?.employeeName}</DialogTitle>
+						<DialogTitle className="flex flex-wrap items-center gap-2">
+							<span>New Final Sale — {bucket?.employeeName}</span>
+							{preOrder ? (
+								<Badge variant="outline">
+									{preOrder.orderNo} · Booked {preOrder.orderDate}
+								</Badge>
+							) : null}
+						</DialogTitle>
 						<DialogDescription>
 							Selling from {bucket?.warehouse?.name ?? bucket?.warehouseId}{" "}
 							bucket. All prices are GST-inclusive.

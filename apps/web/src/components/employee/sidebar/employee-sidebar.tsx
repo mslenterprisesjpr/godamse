@@ -13,6 +13,7 @@ import {
 	LayoutDashboardIcon,
 	MapPinIcon,
 	ReceiptIcon,
+	ShoppingBagIcon,
 	WarehouseIcon,
 } from "lucide-react";
 import type * as React from "react";
@@ -47,6 +48,11 @@ export function EmployeeSidebar({
 			title: "My Visits & Nearby",
 			url: "/employee/visits",
 			icon: <MapPinIcon />,
+		},
+		{
+			title: "Pre-Orders",
+			url: "/employee/pre-orders",
+			icon: <ShoppingBagIcon />,
 		},
 		{
 			title: "My Bills",

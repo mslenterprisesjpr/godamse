@@ -102,7 +102,13 @@ export type SaleRecord = {
 	note?: string | null;
 	orgId: string;
 	payments: SalePaymentRecord[];
+	preOrderDate?: string | null;
+	preOrderId?: string | null;
+	preOrderNo?: string | null;
+	preOrderTakenByEmployeeId?: string | null;
+	preOrderTakenByEmployeeName?: string | null;
 	saleDate: string;
+	saleSource?: SaleSource;
 	sgstPaise: number;
 	share: SaleSharePayload;
 	soldAt: string;
@@ -146,7 +152,13 @@ export type PublicInvoiceRecord = {
 	}>;
 	note: string | null;
 	payments: SalePaymentRecord[];
+	preOrderDate?: string | null;
+	preOrderId?: string | null;
+	preOrderNo?: string | null;
+	preOrderTakenByEmployeeId?: string | null;
+	preOrderTakenByEmployeeName?: string | null;
 	saleDate: string;
+	saleSource?: SaleSource;
 	sgstPaise: number;
 	cgstPaise: number;
 	igstPaise?: number;
@@ -171,10 +183,13 @@ export type DispatchBucketPayload = {
 	warehouseId: string;
 };
 
+export type SaleSource = "DIRECT" | "PRE_ORDER";
+
 export type CreateSalePayload = {
 	bucketId: string;
 	clientRequestId?: string;
 	customerId?: string;
+	preOrderId?: string;
 	items: Array<{
 		productId: string;
 		qty: number;
@@ -204,6 +219,7 @@ export type ListSalesParams = {
 	fromDate?: string;
 	limit?: number;
 	page?: number;
+	saleSource?: SaleSource;
 	toDate?: string;
 	warehouseId?: string;
 };
