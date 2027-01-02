@@ -305,6 +305,9 @@ const buildCreateEmployeePayload = ({
 	sendCredentialsEmail: boolean;
 }) => {
 	const userIdValue = form.userId.trim() || null;
+	const resolvedOrgRole = isOwner ? orgRole : ("member" as const);
+	const isCreatingOrgAdmin =
+		loginMode === "create" && resolvedOrgRole === "admin";
 
 	return {
 		name: form.name.trim(),
@@ -315,16 +318,18 @@ const buildCreateEmployeePayload = ({
 				? {
 						email: loginEmail.trim().toLowerCase(),
 						password: loginPassword,
-						orgRole: isOwner ? orgRole : ("member" as const),
+						orgRole: resolvedOrgRole,
 						sendCredentialsEmail,
 					}
 				: undefined,
-		warehouseId: form.warehouseId || undefined,
+		warehouseId: isCreatingOrgAdmin ? undefined : form.warehouseId || undefined,
 		role: form.role,
 	};
 };
 
 type InitialWarehouseFieldsProps = {
+	isCreatingOrgAdmin: boolean;
+	isEditing: boolean;
 	warehouses: { _id: string; name: string; code: string }[];
 	warehouseId: string;
 	role: WarehouseRole;
@@ -334,6 +339,8 @@ type InitialWarehouseFieldsProps = {
 };
 
 function InitialWarehouseFields({
+	isCreatingOrgAdmin,
+	isEditing,
 	warehouses,
 	warehouseId,
 	role,
@@ -341,51 +348,67 @@ function InitialWarehouseFields({
 	onWarehouseChange,
 	onRoleChange,
 }: InitialWarehouseFieldsProps) {
-	return (
-		<div className="grid gap-4 sm:grid-cols-2">
-			<div className="space-y-2">
-				<Label htmlFor="emp-wh">Initial Warehouse (optional)</Label>
-				<Select
-					onValueChange={(value) => {
-						onWarehouseChange(!value || value === "__none__" ? "" : value);
-					}}
-					value={warehouseId || "__none__"}
-				>
-					<SelectTrigger className="w-full" id="emp-wh">
-						<SelectValue placeholder="None">
-							{selectedLabel ?? "None"}
-						</SelectValue>
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="__none__">None</SelectItem>
-						{warehouses.map((wh) => (
-							<SelectItem key={wh._id} value={wh._id}>
-								{wh.name} ({wh.code})
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
+	if (isEditing) {
+		return null;
+	}
+	if (isCreatingOrgAdmin) {
+		return (
+			<div className="bg-muted/40 text-muted-foreground rounded-xl border px-3 py-2.5 text-xs">
+				Org Admin automatically gets full access to all warehouses. You can
+				assign a specific warehouse later if they need field dispatch.
 			</div>
-			<div className="space-y-2">
-				<Label htmlFor="emp-role">Warehouse Role</Label>
-				<Select
-					onValueChange={(value) => {
-						onRoleChange(parseWarehouseRole(value));
-					}}
-					value={role}
-				>
-					<SelectTrigger className="w-full" id="emp-role">
-						<SelectValue placeholder="Select role">
-							{ROLE_LABELS[role]}
-						</SelectValue>
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="WORKER">Worker</SelectItem>
-						<SelectItem value="DRIVER">Driver</SelectItem>
-						<SelectItem value="SALESPERSON">Sales Person</SelectItem>
-						<SelectItem value="MANAGER">Manager</SelectItem>
-					</SelectContent>
-				</Select>
+		);
+	}
+	return (
+		<div className="space-y-3 rounded-xl border p-3">
+			<p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+				Warehouse Assignment
+			</p>
+			<div className="grid gap-4 sm:grid-cols-2">
+				<div className="space-y-2">
+					<Label htmlFor="emp-wh">Initial Warehouse (optional)</Label>
+					<Select
+						onValueChange={(value) => {
+							onWarehouseChange(!value || value === "__none__" ? "" : value);
+						}}
+						value={warehouseId || "__none__"}
+					>
+						<SelectTrigger className="w-full" id="emp-wh">
+							<SelectValue placeholder="None">
+								{selectedLabel ?? "None"}
+							</SelectValue>
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="__none__">None</SelectItem>
+							{warehouses.map((wh) => (
+								<SelectItem key={wh._id} value={wh._id}>
+									{wh.name} ({wh.code})
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				</div>
+				<div className="space-y-2">
+					<Label htmlFor="emp-role">Warehouse Role</Label>
+					<Select
+						onValueChange={(value) => {
+							onRoleChange(parseWarehouseRole(value));
+						}}
+						value={role}
+					>
+						<SelectTrigger className="w-full" id="emp-role">
+							<SelectValue placeholder="Select role">
+								{ROLE_LABELS[role]}
+							</SelectValue>
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="WORKER">Worker</SelectItem>
+							<SelectItem value="DRIVER">Driver</SelectItem>
+							<SelectItem value="SALESPERSON">Sales Person</SelectItem>
+							<SelectItem value="MANAGER">Manager</SelectItem>
+						</SelectContent>
+					</Select>
+				</div>
 			</div>
 		</div>
 	);
@@ -613,6 +636,8 @@ export default function EmployeesView() {
 
 	const employees = data?.data ?? [];
 	const isSaving = createMutation.isPending || updateMutation.isPending;
+	const isCreatingOrgAdmin =
+		!editing && loginMode === "create" && isOwner && orgRole === "admin";
 
 	const selectedMemberLabel = getSelectedMemberLabel(memberMap, form.userId);
 	const selectedInitialWarehouseLabel = getMapLabel(
@@ -726,57 +751,68 @@ export default function EmployeesView() {
 						</DialogDescription>
 					</DialogHeader>
 					<form className="space-y-4" onSubmit={handleSubmitForm}>
-						<EmployeeLoginFields
-							isEditing={Boolean(editing)}
-							isOwner={isOwner}
-							loginEmail={loginEmail}
-							loginMode={loginMode}
-							loginPassword={loginPassword}
-							memberOptions={memberOptions}
-							onLoginEmailChange={setLoginEmail}
-							onLoginModeChange={setLoginMode}
-							onLoginPasswordChange={setLoginPassword}
-							onOrgRoleChange={setOrgRole}
-							onSelectMember={handleSelectMember}
-							onSendCredentialsEmailChange={setSendCredentialsEmail}
-							orgRole={orgRole}
-							selectedMemberLabel={selectedMemberLabel}
-							sendCredentialsEmail={sendCredentialsEmail}
-							userId={form.userId}
-						/>
-						<div className="grid gap-4 sm:grid-cols-2">
-							<div className="space-y-2">
-								<Label htmlFor="emp-name">Full Name</Label>
-								<Input
-									id="emp-name"
-									onChange={(e) => setForm({ ...form, name: e.target.value })}
-									placeholder="Ramesh Kumar"
-									required
-									value={form.name}
-								/>
-							</div>
-							<div className="space-y-2">
-								<Label htmlFor="emp-phone">Phone</Label>
-								<Input
-									id="emp-phone"
-									onChange={(e) => setForm({ ...form, phone: e.target.value })}
-									placeholder="+91 98765 43210"
-									value={form.phone}
-								/>
-							</div>
-						</div>
-						{editing ? null : (
-							<InitialWarehouseFields
-								onRoleChange={(role) => setForm({ ...form, role })}
-								onWarehouseChange={(warehouseId) =>
-									setForm({ ...form, warehouseId })
+						<div className="space-y-3 rounded-xl border p-3">
+							<p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+								Employee &amp; Login
+							</p>
+							<EmployeeLoginFields
+								isEditing={Boolean(editing)}
+								isOwner={isOwner}
+								loginEmail={loginEmail}
+								loginMode={loginMode}
+								loginPassword={loginPassword}
+								memberOptions={memberOptions}
+								nameFields={
+									<div className="grid gap-4 sm:grid-cols-2">
+										<div className="space-y-2">
+											<Label htmlFor="emp-name">Full Name</Label>
+											<Input
+												id="emp-name"
+												onChange={(e) =>
+													setForm({ ...form, name: e.target.value })
+												}
+												placeholder="Ramesh Kumar"
+												required
+												value={form.name}
+											/>
+										</div>
+										<div className="space-y-2">
+											<Label htmlFor="emp-phone">Phone</Label>
+											<Input
+												id="emp-phone"
+												onChange={(e) =>
+													setForm({ ...form, phone: e.target.value })
+												}
+												placeholder="+91 98765 43210"
+												value={form.phone}
+											/>
+										</div>
+									</div>
 								}
-								role={form.role}
-								selectedLabel={selectedInitialWarehouseLabel}
-								warehouseId={form.warehouseId}
-								warehouses={warehouses}
+								onLoginEmailChange={setLoginEmail}
+								onLoginModeChange={setLoginMode}
+								onLoginPasswordChange={setLoginPassword}
+								onOrgRoleChange={setOrgRole}
+								onSelectMember={handleSelectMember}
+								onSendCredentialsEmailChange={setSendCredentialsEmail}
+								orgRole={orgRole}
+								selectedMemberLabel={selectedMemberLabel}
+								sendCredentialsEmail={sendCredentialsEmail}
+								userId={form.userId}
 							/>
-						)}
+						</div>
+						<InitialWarehouseFields
+							isCreatingOrgAdmin={isCreatingOrgAdmin}
+							isEditing={Boolean(editing)}
+							onRoleChange={(role) => setForm({ ...form, role })}
+							onWarehouseChange={(warehouseId) =>
+								setForm({ ...form, warehouseId })
+							}
+							role={form.role}
+							selectedLabel={selectedInitialWarehouseLabel}
+							warehouseId={form.warehouseId}
+							warehouses={warehouses}
+						/>
 						<DialogFooter>
 							<Button
 								onClick={() => setIsFormOpen(false)}

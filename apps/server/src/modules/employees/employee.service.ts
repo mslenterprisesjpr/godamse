@@ -353,6 +353,11 @@ export const createEmployee = async (
 		let organizationName = "GodamSe";
 		let warehouseName: string | null = null;
 
+		const isCreatingOrgAdmin = loginAccount?.orgRole === "admin";
+		const initialWarehouseId = isCreatingOrgAdmin
+			? undefined
+			: input.warehouseId;
+
 		await session.withTransaction(async () => {
 			let linkedUserId = input.userId ?? null;
 
@@ -372,9 +377,9 @@ export const createEmployee = async (
 				await assertOrgMember(orgId, linkedUserId, session);
 			}
 
-			if (input.warehouseId) {
+			if (initialWarehouseId) {
 				const warehouse = await Warehouse.findOne({
-					_id: input.warehouseId,
+					_id: initialWarehouseId,
 					orgId,
 					isActive: true,
 				})
@@ -411,13 +416,13 @@ export const createEmployee = async (
 
 			createdId = employee._id;
 
-			if (input.warehouseId) {
+			if (initialWarehouseId) {
 				await EmployeeWarehouse.create(
 					[
 						{
 							orgId,
 							employeeId: employee._id,
-							warehouseId: input.warehouseId,
+							warehouseId: initialWarehouseId,
 							role: input.role,
 							isActive: true,
 							assignedAt: new Date(),
@@ -437,9 +442,13 @@ export const createEmployee = async (
 			return created;
 		}
 
-		const roleLabel = input.warehouseId
-			? (WAREHOUSE_ROLE_LABELS[input.role] ?? input.role)
-			: "Member";
+		let roleLabel = "Member";
+		if (isCreatingOrgAdmin) {
+			roleLabel = "Admin";
+			warehouseName = "All Warehouses";
+		} else if (initialWarehouseId) {
+			roleLabel = WAREHOUSE_ROLE_LABELS[input.role] ?? input.role;
+		}
 		const shareBase = buildCredentialsSharePayload({
 			organizationName,
 			employeeName: input.name,

@@ -50,6 +50,7 @@ type EmployeeLoginFieldsProps = {
 	loginMode: LoginMode;
 	loginPassword: string;
 	memberOptions: MemberOption[];
+	nameFields?: React.ReactNode;
 	onLoginEmailChange: (value: string) => void;
 	onLoginModeChange: (mode: LoginMode) => void;
 	onLoginPasswordChange: (value: string) => void;
@@ -69,6 +70,7 @@ export function EmployeeLoginFields({
 	loginMode,
 	loginPassword,
 	memberOptions,
+	nameFields,
 	onLoginEmailChange,
 	onLoginModeChange,
 	onLoginPasswordChange,
@@ -118,6 +120,7 @@ export function EmployeeLoginFields({
 						</SelectContent>
 					</Select>
 				</div>
+				{nameFields}
 			</div>
 		);
 	}
@@ -160,7 +163,8 @@ export function EmployeeLoginFields({
 			</div>
 
 			{loginMode === "create" ? (
-				<div className="bg-muted/40 space-y-3 rounded-xl border p-3">
+				<div className="space-y-3 border-t pt-3">
+					{nameFields}
 					<div className="space-y-2">
 						<Label htmlFor="emp-login-email">Login Email</Label>
 						<Input
@@ -249,7 +253,9 @@ export function EmployeeLoginFields({
 						/>
 					</div>
 				</div>
-			) : null}
+			) : (
+				nameFields
+			)}
 		</div>
 	);
 }
