@@ -53,6 +53,7 @@ const VISIT_STATUS_VARIANTS: Record<
 };
 
 type DailyBeatsTabProps = {
+	lockedWarehouseId?: string;
 	warehouses: WarehouseRecord[];
 };
 
@@ -67,13 +68,22 @@ const getWarehouseFilterLabel = (
 	return found ? `${found.name} (${found.code})` : "All Warehouses";
 };
 
-export function DailyBeatsTab({ warehouses }: DailyBeatsTabProps) {
+export function DailyBeatsTab({
+	lockedWarehouseId,
+	warehouses,
+}: DailyBeatsTabProps) {
 	const [visitDate, setVisitDate] = useState(getTodayDateKey());
-	const [warehouseFilter, setWarehouseFilter] = useState("__all__");
+	const [warehouseFilter, setWarehouseFilter] = useState(
+		lockedWarehouseId ?? "__all__"
+	);
 	const [statusFilter, setStatusFilter] = useState("__all__");
 
+	const effectiveWarehouseId =
+		lockedWarehouseId ??
+		(warehouseFilter === "__all__" ? undefined : warehouseFilter);
+
 	const { data, isPending } = useShopVisits({
-		warehouseId: warehouseFilter === "__all__" ? undefined : warehouseFilter,
+		warehouseId: effectiveWarehouseId,
 		visitDate,
 		status:
 			statusFilter === "__all__"
@@ -126,24 +136,26 @@ export function DailyBeatsTab({ warehouses }: DailyBeatsTabProps) {
 						type="date"
 						value={visitDate}
 					/>
-					<Select
-						onValueChange={(value) => setWarehouseFilter(value ?? "__all__")}
-						value={warehouseFilter}
-					>
-						<SelectTrigger className="w-56">
-							<SelectValue placeholder="All Warehouses">
-								{warehouseLabel}
-							</SelectValue>
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="__all__">All Warehouses</SelectItem>
-							{warehouses.map((wh) => (
-								<SelectItem key={wh._id} value={wh._id}>
-									{wh.name} ({wh.code})
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
+					{lockedWarehouseId ? null : (
+						<Select
+							onValueChange={(value) => setWarehouseFilter(value ?? "__all__")}
+							value={warehouseFilter}
+						>
+							<SelectTrigger className="w-56">
+								<SelectValue placeholder="All Warehouses">
+									{warehouseLabel}
+								</SelectValue>
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="__all__">All Warehouses</SelectItem>
+								{warehouses.map((wh) => (
+									<SelectItem key={wh._id} value={wh._id}>
+										{wh.name} ({wh.code})
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					)}
 					<Select
 						onValueChange={(value) => setStatusFilter(value ?? "__all__")}
 						value={statusFilter}

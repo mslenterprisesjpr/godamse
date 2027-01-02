@@ -25,6 +25,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { DateRangeValue } from "@/components/common/date-range-bar";
 import { DateRangeBar } from "@/components/common/date-range-bar";
+import { useAccess } from "@/hooks/use-access";
 import { useWarehouseDashboard } from "@/hooks/use-operations";
 
 type WarehouseDashboardViewProps = {
@@ -35,6 +36,8 @@ export default function WarehouseDashboardView({
 	warehouseId,
 }: WarehouseDashboardViewProps) {
 	const [range, setRange] = useState<DateRangeValue>({});
+	const { data: accessData } = useAccess();
+	const isOwnerOrAdmin = accessData?.data.isOwnerOrAdmin ?? false;
 	const { data, isPending } = useWarehouseDashboard(warehouseId, range);
 	const dashboard = data?.data;
 
@@ -42,36 +45,58 @@ export default function WarehouseDashboardView({
 		return <Skeleton className="h-64 w-full" />;
 	}
 
-	const { kpis, openBucketsCount, pendingSettlements, warehouse } = dashboard;
+	const {
+		kpis,
+		openBuckets = [],
+		openBucketsCount,
+		pendingSettlements,
+		warehouse,
+	} = dashboard;
+	const preOrderBills = kpis.preOrderBillCount ?? 0;
+	const directBills = kpis.directBillCount ?? 0;
+	const pendingPreOrders = kpis.pendingPreOrdersCount ?? 0;
+	const assignedPreOrders = kpis.assignedPreOrdersCount ?? 0;
 
 	return (
 		<div className="space-y-6">
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<div className="flex items-center gap-3">
-					<Link href={"/owner/warehouses" as Route}>
-						<Button size="icon-sm" type="button" variant="outline">
-							<ArrowLeftIcon className="size-4" />
-						</Button>
-					</Link>
+					{isOwnerOrAdmin ? (
+						<Link href={"/owner/warehouses" as Route}>
+							<Button size="icon-sm" type="button" variant="outline">
+								<ArrowLeftIcon className="size-4" />
+							</Button>
+						</Link>
+					) : null}
 					<div>
 						<h1 className="text-2xl font-bold">
 							{warehouse.name} <Badge variant="outline">{warehouse.code}</Badge>
 						</h1>
 						<p className="text-muted-foreground text-sm">
-							Warehouse-level sales, accrual P&amp;L, stock valuation, and
-							pending settlements.
+							Sales, accrual P&amp;L, active buckets, pre-orders, and pending
+							settlements.
 						</p>
 					</div>
 				</div>
 				<div className="flex flex-wrap gap-2">
-					<Link href={`/warehouse/${warehouseId}/stock` as Route}>
-						<Button size="sm" type="button" variant="outline">
-							Stock &amp; FIFO
+					<Link href={`/warehouse/${warehouseId}/sales` as Route}>
+						<Button size="sm" type="button">
+							Dispatch &amp; Sales
 						</Button>
 					</Link>
-					<Link href={`/warehouse/${warehouseId}/employees` as Route}>
+					<Link href={`/warehouse/${warehouseId}/pre-orders` as Route}>
 						<Button size="sm" type="button" variant="outline">
-							Staff (Active/Past)
+							Pre-Orders
+						</Button>
+					</Link>
+					<Link href={`/warehouse/${warehouseId}/beats` as Route}>
+						<Button size="sm" type="button" variant="outline">
+							Shops &amp; Beats
+						</Button>
+					</Link>
+					<Link href={`/warehouse/${warehouseId}/settlements` as Route}>
+						<Button size="sm" type="button" variant="outline">
+							Settlements
 						</Button>
 					</Link>
 				</div>
@@ -94,8 +119,11 @@ export default function WarehouseDashboardView({
 							)}{" "}
 							(C: {formatPaiseToINR(kpis.cgstPaise)} · S:{" "}
 							{formatPaiseToINR(kpis.sgstPaise)} · I:{" "}
-							{formatPaiseToINR(kpis.igstPaise ?? 0)}) · {kpis.billCount}{" "}
-							bill(s)
+							{formatPaiseToINR(kpis.igstPaise ?? 0)})
+						</CardDescription>
+						<CardDescription>
+							{kpis.billCount} bill(s) · PO: {preOrderBills} · Direct:{" "}
+							{directBills}
 						</CardDescription>
 					</CardHeader>
 				</Card>
@@ -125,68 +153,136 @@ export default function WarehouseDashboardView({
 				</Card>
 				<Card>
 					<CardHeader className="pb-2">
-						<CardDescription>Market Udhar</CardDescription>
+						<CardDescription>Market Udhar &amp; Pre-Orders</CardDescription>
 						<CardTitle className="text-2xl">
 							{formatPaiseToINR(kpis.marketUdharPaise)}
 						</CardTitle>
 						<CardDescription>
-							Damage: {kpis.qtyDamaged} · Short: {kpis.qtyShort}
+							PO Pending: {pendingPreOrders} · Assigned: {assignedPreOrders}
 						</CardDescription>
 					</CardHeader>
 				</Card>
 			</div>
 
-			<Card>
-				<CardHeader>
-					<CardTitle className="text-base">Pending Settlements</CardTitle>
-					<CardDescription>
-						Workers with unpaid Cash / Personal UPI / recovery dues.
-					</CardDescription>
-				</CardHeader>
-				<CardContent>
-					<Table>
-						<TableHeader>
-							<TableRow>
-								<TableHead>Date</TableHead>
-								<TableHead>Employee</TableHead>
-								<TableHead className="text-right">Expected</TableHead>
-								<TableHead className="text-right">Due</TableHead>
-								<TableHead>Status</TableHead>
-							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{pendingSettlements.length > 0 ? (
-								pendingSettlements.map((row) => (
-									<TableRow key={row._id}>
-										<TableCell>{row.settlementDate}</TableCell>
-										<TableCell className="font-medium">
-											{row.employeeName}
-										</TableCell>
-										<TableCell className="text-right">
-											{formatPaiseToINR(row.expectedAmountPaise)}
-										</TableCell>
-										<TableCell className="text-right font-medium">
-											{formatPaiseToINR(row.shortageAmountPaise)}
-										</TableCell>
-										<TableCell>
-											<Badge variant="secondary">{row.status}</Badge>
+			<div className="grid gap-4 lg:grid-cols-2">
+				<Card>
+					<CardHeader className="flex flex-row items-center justify-between gap-2">
+						<div>
+							<CardTitle className="text-base">
+								Active Open Buckets ({openBucketsCount})
+							</CardTitle>
+							<CardDescription>
+								Workers currently out on route with unclosed stock.
+							</CardDescription>
+						</div>
+						<Link href={`/warehouse/${warehouseId}/sales` as Route}>
+							<Button size="sm" type="button" variant="outline">
+								Manage
+							</Button>
+						</Link>
+					</CardHeader>
+					<CardContent>
+						<Table>
+							<TableHeader>
+								<TableRow>
+									<TableHead>Worker</TableHead>
+									<TableHead>Date</TableHead>
+									<TableHead className="text-right">Dispatched</TableHead>
+									<TableHead className="text-right">Sold</TableHead>
+									<TableHead className="text-right">Left</TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{openBuckets.length > 0 ? (
+									openBuckets.map((bucket) => (
+										<TableRow key={bucket._id}>
+											<TableCell className="font-medium">
+												{bucket.employeeName}
+											</TableCell>
+											<TableCell>{bucket.bucketDate}</TableCell>
+											<TableCell className="text-right">
+												{bucket.totalDispatched}
+											</TableCell>
+											<TableCell className="text-right">
+												{bucket.totalSold}
+											</TableCell>
+											<TableCell className="text-right font-medium">
+												{bucket.totalRemaining}
+											</TableCell>
+										</TableRow>
+									))
+								) : (
+									<TableRow>
+										<TableCell
+											className="text-muted-foreground py-8 text-center"
+											colSpan={5}
+										>
+											No open buckets right now.
 										</TableCell>
 									</TableRow>
-								))
-							) : (
+								)}
+							</TableBody>
+						</Table>
+					</CardContent>
+				</Card>
+
+				<Card>
+					<CardHeader className="flex flex-row items-center justify-between gap-2">
+						<div>
+							<CardTitle className="text-base">
+								Pending Settlements ({pendingSettlements.length})
+							</CardTitle>
+							<CardDescription>
+								Workers with unpaid Cash / Personal UPI / recovery dues.
+							</CardDescription>
+						</div>
+						<Link href={`/warehouse/${warehouseId}/settlements` as Route}>
+							<Button size="sm" type="button" variant="outline">
+								Collect
+							</Button>
+						</Link>
+					</CardHeader>
+					<CardContent>
+						<Table>
+							<TableHeader>
 								<TableRow>
-									<TableCell
-										className="text-muted-foreground py-8 text-center"
-										colSpan={5}
-									>
-										All settlements cleared for this warehouse.
-									</TableCell>
+									<TableHead>Date</TableHead>
+									<TableHead>Employee</TableHead>
+									<TableHead className="text-right">Due</TableHead>
+									<TableHead>Status</TableHead>
 								</TableRow>
-							)}
-						</TableBody>
-					</Table>
-				</CardContent>
-			</Card>
+							</TableHeader>
+							<TableBody>
+								{pendingSettlements.length > 0 ? (
+									pendingSettlements.map((row) => (
+										<TableRow key={row._id}>
+											<TableCell>{row.settlementDate}</TableCell>
+											<TableCell className="font-medium">
+												{row.employeeName}
+											</TableCell>
+											<TableCell className="text-right font-medium">
+												{formatPaiseToINR(row.shortageAmountPaise)}
+											</TableCell>
+											<TableCell>
+												<Badge variant="secondary">{row.status}</Badge>
+											</TableCell>
+										</TableRow>
+									))
+								) : (
+									<TableRow>
+										<TableCell
+											className="text-muted-foreground py-8 text-center"
+											colSpan={4}
+										>
+											All settlements cleared for this warehouse.
+										</TableCell>
+									</TableRow>
+								)}
+							</TableBody>
+						</Table>
+					</CardContent>
+				</Card>
+			</div>
 		</div>
 	);
 }

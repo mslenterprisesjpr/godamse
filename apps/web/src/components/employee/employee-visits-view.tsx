@@ -37,12 +37,14 @@ import {
 	MapIcon,
 	MapPinIcon,
 	NavigationIcon,
+	ShoppingBagIcon,
 	StoreIcon,
 	XCircleIcon,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { toast } from "sonner";
+import { PreOrderDialog } from "@/components/owner/pre-orders/pre-order-dialog";
 import { useAccess } from "@/hooks/use-access";
 import { useNearbyCustomers } from "@/hooks/use-customers";
 import {
@@ -50,6 +52,7 @@ import {
 	useShopVisits,
 	useUpdateShopVisitStatus,
 } from "@/hooks/use-visits";
+import { useWarehouses } from "@/hooks/use-warehouses";
 import { ApiClientError } from "@/lib/api";
 import type { NearbyCustomerRecord } from "@/services/customer.service";
 import type {
@@ -224,6 +227,7 @@ function AssignedZoneCard({ isPending, shops, zone }: AssignedZoneCardProps) {
 type VisitCardProps = {
 	isUpdating: boolean;
 	noteValue: string;
+	onBookPreOrder: (visit: ShopVisitRecord) => void;
 	onNoteChange: (visitId: string, note: string) => void;
 	onUpdateStatus: (visitId: string, status: ShopVisitStatus) => Promise<void>;
 	showWorkerLabel: boolean;
@@ -233,6 +237,7 @@ type VisitCardProps = {
 function VisitCard({
 	isUpdating,
 	noteValue,
+	onBookPreOrder,
 	onNoteChange,
 	onUpdateStatus,
 	showWorkerLabel,
@@ -317,6 +322,15 @@ function VisitCard({
 					<StoreIcon className="mr-1 size-3.5" />
 					Closed
 				</Button>
+				<Button
+					onClick={() => onBookPreOrder(visit)}
+					size="sm"
+					type="button"
+					variant="outline"
+				>
+					<ShoppingBagIcon className="mr-1 size-3.5" />
+					Pre-Order
+				</Button>
 			</div>
 		</div>
 	);
@@ -337,7 +351,13 @@ export default function EmployeeVisitsView() {
 		lng: number;
 	} | null>(null);
 	const [isLocating, setIsLocating] = useState(false);
+	const [preOrderTarget, setPreOrderTarget] = useState<{
+		customerId: string;
+		warehouseId: string;
+	} | null>(null);
 
+	const { data: warehousesData } = useWarehouses({ limit: 50 });
+	const warehouses = warehousesData?.data ?? [];
 	const { data: zoneData, isPending: isZonePending } = useMyZoneShops();
 	const { data: visitsData, isPending: isVisitsPending } = useShopVisits({
 		visitDate: todayKey,
@@ -429,6 +449,12 @@ export default function EmployeeVisitsView() {
 						isUpdating={updateStatusMutation.isPending}
 						key={visit._id}
 						noteValue={notesById[visit._id] ?? visit.note ?? ""}
+						onBookPreOrder={(row) =>
+							setPreOrderTarget({
+								customerId: row.customerId,
+								warehouseId: row.warehouseId,
+							})
+						}
 						onNoteChange={(visitId, note) =>
 							setNotesById((prev) => ({
 								...prev,
@@ -535,6 +561,20 @@ export default function EmployeeVisitsView() {
 				</CardHeader>
 				<CardContent>{nearbyContent}</CardContent>
 			</Card>
+
+			<PreOrderDialog
+				defaultCustomerId={preOrderTarget?.customerId}
+				defaultWarehouseId={preOrderTarget?.warehouseId}
+				key={preOrderTarget?.customerId ?? "visit-po"}
+				onOpenChange={(open) => {
+					if (!open) {
+						setPreOrderTarget(null);
+					}
+				}}
+				open={Boolean(preOrderTarget)}
+				showDriverSelect={false}
+				warehouses={warehouses}
+			/>
 		</div>
 	);
 }

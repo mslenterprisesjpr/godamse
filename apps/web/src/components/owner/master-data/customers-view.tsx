@@ -67,8 +67,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { AuditMeta } from "@/components/common/audit-meta";
 import { LocationCaptureField } from "@/components/common/location-capture-field";
-import { DailyBeatsTab } from "@/components/owner/master-data/daily-beats-tab";
-import { NearbyShopsTab } from "@/components/owner/master-data/nearby-shops-tab";
 import { ToggleActiveButton } from "@/components/owner/toggle-active-button";
 import {
 	useAssignCustomerEmployee,
@@ -515,8 +513,6 @@ export default function CustomersView() {
 				<TabsList>
 					<TabsTrigger value="customers">Shops Directory</TabsTrigger>
 					<TabsTrigger value="balances">Warehouse Balances</TabsTrigger>
-					<TabsTrigger value="nearby">Nearby Shops</TabsTrigger>
-					<TabsTrigger value="beats">Daily Beats</TabsTrigger>
 				</TabsList>
 
 				<TabsContent className="pt-2" value="customers">
@@ -733,20 +729,6 @@ export default function CustomersView() {
 							/>
 						</CardContent>
 					</Card>
-				</TabsContent>
-
-				<TabsContent className="pt-2" value="nearby">
-					<NearbyShopsTab
-						activeStaff={activeStaff}
-						activeWarehouseId={activeWarehouseId}
-						onWarehouseChange={setSelectedWarehouseId}
-						staffMap={staffMap}
-						warehouses={warehouses}
-					/>
-				</TabsContent>
-
-				<TabsContent className="pt-2" value="beats">
-					<DailyBeatsTab warehouses={warehouses} />
 				</TabsContent>
 			</Tabs>
 

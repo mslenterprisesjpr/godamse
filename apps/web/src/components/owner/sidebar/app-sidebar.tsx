@@ -9,11 +9,11 @@ import {
 } from "@godamse/ui/components/sidebar";
 import {
 	BoxesIcon,
-	ClipboardListIcon,
 	LayoutDashboardIcon,
 	PackageIcon,
 	ReceiptIcon,
 	UsersIcon,
+	WalletIcon,
 	WarehouseIcon,
 } from "lucide-react";
 import type * as React from "react";
@@ -67,12 +67,6 @@ const OWNER_NAV_ITEMS: OwnerNavItem[] = [
 		title: "Purchases & FIFO",
 		url: "/owner/purchases",
 		icon: <BoxesIcon />,
-		items: [
-			{
-				title: "Purchase Batches",
-				url: "/owner/purchases",
-			},
-		],
 	},
 	{
 		title: "Staff & Team",
@@ -90,42 +84,14 @@ const OWNER_NAV_ITEMS: OwnerNavItem[] = [
 		],
 	},
 	{
-		title: "Daily Operations",
-		url: "/owner/sales",
-		icon: <ClipboardListIcon />,
-		items: [
-			{
-				title: "Pre-Orders",
-				url: "/owner/pre-orders",
-			},
-			{
-				title: "Dispatch & Sales",
-				url: "/owner/sales",
-			},
-			{
-				title: "Night Settlements",
-				url: "/owner/settlements",
-			},
-		],
+		title: "Night Settlements",
+		url: "/owner/settlements",
+		icon: <WalletIcon />,
 	},
 	{
-		title: "Finance & Reports",
+		title: "Expenses",
 		url: "/owner/expenses",
 		icon: <ReceiptIcon />,
-		items: [
-			{
-				title: "Expenses",
-				url: "/owner/expenses",
-			},
-			{
-				title: "Profit & Reports",
-				url: "/owner/dashboard",
-			},
-			{
-				title: "Worker View",
-				url: "/employee",
-			},
-		],
 	},
 ];
 

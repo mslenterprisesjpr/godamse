@@ -32,6 +32,7 @@ import { ArrowLeftIcon, PlusIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
+import { useAccess } from "@/hooks/use-access";
 import {
 	useStockBatches,
 	useStockLedgers,
@@ -74,6 +75,8 @@ export default function WarehouseStockView({
 }: WarehouseStockViewProps) {
 	const [search, setSearch] = useState("");
 	const [includeOutOfStock, setIncludeOutOfStock] = useState(false);
+	const { data: accessData } = useAccess();
+	const isOwnerOrAdmin = accessData?.data.isOwnerOrAdmin ?? false;
 
 	const { data: stockData, isPending: isStockPending } = useWarehouseStock(
 		warehouseId,
@@ -102,7 +105,7 @@ export default function WarehouseStockView({
 		<div className="space-y-4">
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<div className="flex items-center gap-3">
-					<Link href={"/owner/warehouses" as Route}>
+					<Link href={`/warehouse/${warehouseId}` as Route}>
 						<Button size="icon-sm" type="button" variant="outline">
 							<ArrowLeftIcon className="size-4" />
 						</Button>
@@ -116,12 +119,14 @@ export default function WarehouseStockView({
 						</p>
 					</div>
 				</div>
-				<Link href={"/owner/purchases" as Route}>
-					<Button type="button">
-						<PlusIcon className="mr-1.5 size-4" />
-						Record Purchase
-					</Button>
-				</Link>
+				{isOwnerOrAdmin ? (
+					<Link href={"/owner/purchases" as Route}>
+						<Button type="button">
+							<PlusIcon className="mr-1.5 size-4" />
+							Record Purchase
+						</Button>
+					</Link>
+				) : null}
 			</div>
 
 			<div className="grid gap-4 sm:grid-cols-3">

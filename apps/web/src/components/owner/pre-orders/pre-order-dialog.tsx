@@ -39,6 +39,7 @@ type PreOrderLineDraft = {
 const makeId = (): string => crypto.randomUUID();
 
 type PreOrderDialogProps = {
+	defaultCustomerId?: string;
 	defaultWarehouseId?: string;
 	lockedWarehouseId?: string;
 	onOpenChange: (open: boolean) => void;
@@ -74,6 +75,7 @@ const parsePreOrderLines = (lines: PreOrderLineDraft[]) => {
 };
 
 export function PreOrderDialog({
+	defaultCustomerId,
 	defaultWarehouseId,
 	lockedWarehouseId,
 	onOpenChange,
@@ -84,7 +86,7 @@ export function PreOrderDialog({
 	const [warehouseId, setWarehouseId] = useState(
 		lockedWarehouseId ?? defaultWarehouseId ?? warehouses[0]?._id ?? ""
 	);
-	const [customerId, setCustomerId] = useState("");
+	const [customerId, setCustomerId] = useState(defaultCustomerId ?? "");
 	const [deliveryDate, setDeliveryDate] = useState(getTodayDateKey());
 	const [driverId, setDriverId] = useState("__unassigned__");
 	const [note, setNote] = useState("");

@@ -7,10 +7,15 @@ import { Employee } from "@godamse/db/models/employee.model";
 import { EmployeeBucket } from "@godamse/db/models/employee-bucket.model";
 import { EmployeeSettlement } from "@godamse/db/models/employee-settlement.model";
 import { Expense } from "@godamse/db/models/expense.model";
+import { PreOrder } from "@godamse/db/models/pre-order.model";
 import { Sale } from "@godamse/db/models/sale.model";
 import { StockBatch } from "@godamse/db/models/stock-batch.model";
 import { Warehouse } from "@godamse/db/models/warehouse.model";
-import { getTodayDateKey } from "@godamse/utils";
+import {
+	buildGoogleMapsDirectionsUrl,
+	fromGeoPoint,
+	getTodayDateKey,
+} from "@godamse/utils";
 import { HTTPException } from "hono/http-exception";
 import type {
 	DashboardRangeQuery,
@@ -41,8 +46,10 @@ type SalesStatsAgg = {
 	cgstPaise: number;
 	cogsPaise: number;
 	creditCollectedPaise: number;
+	directBillCount: number;
 	grossProfitPaise: number;
 	igstPaise: number;
+	preOrderBillCount: number;
 	qtySold: number;
 	sgstPaise: number;
 	taxableRevenuePaise: number;
@@ -59,6 +66,8 @@ const EMPTY_STATS: SalesStatsAgg = {
 	grossProfitPaise: 0,
 	qtySold: 0,
 	billCount: 0,
+	preOrderBillCount: 0,
+	directBillCount: 0,
 	creditCollectedPaise: 0,
 };
 
@@ -280,6 +289,8 @@ export const getWarehouseDashboard = async (
 		lossRow,
 		openBuckets,
 		pendingSettlements,
+		pendingPreOrdersCount,
+		assignedPreOrdersCount,
 	] = await Promise.all([
 		DailyEmployeeStats.aggregate<SalesStatsAgg>([
 			{ $match: statMatch },
@@ -295,6 +306,8 @@ export const getWarehouseDashboard = async (
 					grossProfitPaise: { $sum: "$grossProfitPaise" },
 					qtySold: { $sum: "$qtySold" },
 					billCount: { $sum: "$billCount" },
+					preOrderBillCount: { $sum: "$preOrderBillCount" },
+					directBillCount: { $sum: "$directBillCount" },
 					creditCollectedPaise: { $sum: "$creditCollectedPaise" },
 				},
 			},
@@ -342,7 +355,10 @@ export const getWarehouseDashboard = async (
 				},
 			},
 		]),
-		EmployeeBucket.find({ orgId, warehouseId, status: "OPEN" }).lean(),
+		EmployeeBucket.find({ orgId, warehouseId, status: "OPEN" })
+			.sort({ dispatchedAt: -1 })
+			.limit(20)
+			.lean(),
 		EmployeeSettlement.find({
 			orgId,
 			warehouseId,
@@ -351,11 +367,39 @@ export const getWarehouseDashboard = async (
 			.sort({ settlementDate: -1 })
 			.limit(20)
 			.lean(),
+		PreOrder.countDocuments({ orgId, warehouseId, status: "PENDING" }),
+		PreOrder.countDocuments({ orgId, warehouseId, status: "ASSIGNED" }),
 	]);
 
 	const sales = salesRow[0] ?? EMPTY_STATS;
 	const expensesPaise = expenseRow[0]?.amountPaise ?? 0;
 	const companyLossPaise = lossRow[0]?.companyLossPaise ?? 0;
+
+	const openBucketSummaries = openBuckets.map((bucket) => {
+		let totalDispatched = 0;
+		let totalSold = 0;
+		let totalRemaining = 0;
+		for (const item of bucket.items) {
+			totalDispatched += item.qtyDispatched;
+			totalSold += item.qtySold;
+			totalRemaining +=
+				item.qtyDispatched -
+				item.qtySold -
+				item.qtyReturned -
+				item.qtyDamaged -
+				item.qtyShort;
+		}
+		return {
+			_id: bucket._id,
+			employeeId: bucket.employeeId,
+			employeeName: bucket.employeeName,
+			bucketDate: bucket.bucketDate,
+			skuCount: bucket.items.length,
+			totalDispatched,
+			totalSold,
+			totalRemaining,
+		};
+	});
 
 	return {
 		warehouse,
@@ -374,6 +418,10 @@ export const getWarehouseDashboard = async (
 			netProfitPaise: sales.grossProfitPaise - expensesPaise - companyLossPaise,
 			qtySold: sales.qtySold,
 			billCount: sales.billCount,
+			preOrderBillCount: sales.preOrderBillCount,
+			directBillCount: sales.directBillCount,
+			pendingPreOrdersCount,
+			assignedPreOrdersCount,
 			creditCollectedPaise: sales.creditCollectedPaise,
 			stockQtyRemaining: stockRow[0]?.qtyRemaining ?? 0,
 			stockValuePaise: stockRow[0]?.stockValuePaise ?? 0,
@@ -382,6 +430,7 @@ export const getWarehouseDashboard = async (
 			qtyShort: lossRow[0]?.qtyShort ?? 0,
 		},
 		openBucketsCount: openBuckets.length,
+		openBuckets: openBucketSummaries,
 		pendingSettlements,
 	};
 };
@@ -434,7 +483,14 @@ export const getEmployeeDashboard = async (
 
 	const hideCostAndProfit = !isAdmin;
 
-	const [openBucket, statsList, dueBalances, recentSales] = await Promise.all([
+	const [
+		openBucket,
+		statsList,
+		dueBalances,
+		recentSales,
+		pendingSettlements,
+		pendingPreOrdersCount,
+	] = await Promise.all([
 		EmployeeBucket.findOne({
 			orgId,
 			employeeId: employee._id,
@@ -458,31 +514,53 @@ export const getEmployeeDashboard = async (
 			employeeId: employee._id,
 		})
 			.sort({ soldAt: -1 })
-			.limit(20)
+			.limit(50)
 			.lean(),
+		EmployeeSettlement.find({
+			orgId,
+			employeeId: employee._id,
+			status: { $in: ["PENDING", "PARTIAL"] },
+		})
+			.sort({ settlementDate: -1 })
+			.limit(10)
+			.lean(),
+		PreOrder.countDocuments({
+			orgId,
+			assignedDeliveryEmployeeId: employee._id,
+			status: { $in: ["PENDING", "ASSIGNED"] },
+		}),
 	]);
 
-	const customerIds = [...new Set(dueBalances.map((row) => row.customerId))];
+	const dayStart = new Date(`${statDate}T00:00:00+05:30`);
+	const dayEnd = new Date(`${statDate}T23:59:59.999+05:30`);
+	const todayCollectionsRaw = await CustomerLedger.find({
+		orgId,
+		employeeId: employee._id,
+		type: "CREDIT_COLLECTION",
+		createdAt: { $gte: dayStart, $lte: dayEnd },
+	})
+		.sort({ createdAt: -1 })
+		.limit(50)
+		.lean();
+
+	const customerIds = [
+		...new Set([
+			...dueBalances.map((row) => row.customerId),
+			...todayCollectionsRaw.map((row) => row.customerId),
+		]),
+	];
 	const customers = await Customer.find({
 		orgId,
 		_id: { $in: customerIds },
 	}).lean();
 	const customerMap = new Map(customers.map((doc) => [doc._id, doc]));
 
-	const dayStart = new Date(`${statDate}T00:00:00+05:30`);
-	const dayEnd = new Date(`${statDate}T23:59:59.999+05:30`);
-	const todayHandCollections = await CustomerLedger.find({
-		orgId,
-		employeeId: employee._id,
-		type: "CREDIT_COLLECTION",
-		paymentMode: { $in: ["CASH", "WORKER_UPI"] },
-		createdAt: { $gte: dayStart, $lte: dayEnd },
-	}).lean();
-
-	const handCollectedPaise = todayHandCollections.reduce(
-		(sum, entry) => sum + Math.abs(entry.amountPaise),
-		0
-	);
+	let handCollectedPaise = 0;
+	for (const entry of todayCollectionsRaw) {
+		if (entry.paymentMode === "CASH" || entry.paymentMode === "WORKER_UPI") {
+			handCollectedPaise += Math.abs(entry.amountPaise);
+		}
+	}
 
 	let totalRevenuePaise = 0;
 	let cashPaise = 0;
@@ -491,6 +569,8 @@ export const getEmployeeDashboard = async (
 	let creditPaise = 0;
 	let creditCollectedPaise = 0;
 	let billCount = 0;
+	let preOrderBillCount = 0;
+	let directBillCount = 0;
 	let qtySold = 0;
 
 	for (const st of statsList) {
@@ -501,6 +581,8 @@ export const getEmployeeDashboard = async (
 		creditPaise += st.creditPaise;
 		creditCollectedPaise += st.creditCollectedPaise;
 		billCount += st.billCount;
+		preOrderBillCount += st.preOrderBillCount ?? 0;
+		directBillCount += st.directBillCount ?? 0;
 		qtySold += st.qtySold;
 	}
 
@@ -518,6 +600,9 @@ export const getEmployeeDashboard = async (
 					unitsPerPack: item.unitsPerPack ?? null,
 					qtyDispatched: item.qtyDispatched,
 					qtySold: item.qtySold,
+					qtyReturned: item.qtyReturned,
+					qtyDamaged: item.qtyDamaged,
+					qtyShort: item.qtyShort,
 					qtyRemaining:
 						item.qtyDispatched -
 						item.qtySold -
@@ -537,6 +622,7 @@ export const getEmployeeDashboard = async (
 		statDate,
 		hideCostAndProfit,
 		openBucket: bucketSummary,
+		pendingPreOrdersCount,
 		today: {
 			totalRevenuePaise,
 			cashPaise,
@@ -545,24 +631,67 @@ export const getEmployeeDashboard = async (
 			creditPaise,
 			creditCollectedPaise,
 			billCount,
+			preOrderBillCount,
+			directBillCount,
 			qtySold,
 			dueToSubmitPaise: cashPaise + workerUpiPaise + handCollectedPaise,
 		},
-		marketUdhar: dueBalances.map((row) => ({
+		pendingSettlements: pendingSettlements.map((row) => ({
 			_id: row._id,
-			warehouseId: row.warehouseId,
-			customerId: row.customerId,
-			balancePaise: row.balancePaise,
-			customer: customerMap.get(row.customerId) ?? null,
+			settlementDate: row.settlementDate,
+			expectedAmountPaise: row.expectedAmountPaise,
+			shortageAmountPaise: row.shortageAmountPaise,
+			status: row.status,
 		})),
+		todayCollections: todayCollectionsRaw.map((entry) => {
+			const customer = customerMap.get(entry.customerId);
+			return {
+				_id: entry._id,
+				customerId: entry.customerId,
+				shopName: customer?.shopName ?? entry.customerId,
+				amountPaise: Math.abs(entry.amountPaise),
+				paymentMode: entry.paymentMode ?? "CASH",
+				note: entry.note ?? null,
+				createdAt: entry.createdAt,
+			};
+		}),
+		marketUdhar: dueBalances.map((row) => {
+			const customer = customerMap.get(row.customerId);
+			const coords = customer?.location
+				? fromGeoPoint(customer.location)
+				: null;
+			return {
+				_id: row._id,
+				warehouseId: row.warehouseId,
+				customerId: row.customerId,
+				balancePaise: row.balancePaise,
+				customer: customer
+					? {
+							_id: customer._id,
+							name: customer.name,
+							phone: customer.phone ?? null,
+							address: customer.address ?? null,
+							shopName: customer.shopName,
+							directionsUrl: coords
+								? buildGoogleMapsDirectionsUrl(coords.lat, coords.lng)
+								: null,
+						}
+					: null,
+			};
+		}),
 		recentBills: recentSales.map((sale) => ({
 			_id: sale._id,
 			billNo: sale.billNo,
 			billToken: sale.billToken,
 			saleDate: sale.saleDate,
 			customerShopName: sale.customerShopName ?? "Walk-in",
-			totalAmountPaise: sale.totalAmountPaise,
+			saleSource: sale.saleSource ?? "DIRECT",
+			preOrderNo: sale.preOrderNo ?? null,
+			cashPaise: sale.cashPaise,
+			workerUpiPaise: sale.workerUpiPaise,
+			warehouseUpiPaise: sale.warehouseUpiPaise,
 			creditPaise: sale.creditPaise,
+			totalAmountPaise: sale.totalAmountPaise,
 			share: buildSaleSharePayload(sale),
 			...(hideCostAndProfit
 				? {}

@@ -194,7 +194,7 @@ export default function WarehouseStaffView({
 	return (
 		<div className="space-y-4">
 			<div className="flex flex-wrap items-center gap-3">
-				<Link href={"/owner/warehouses" as Route}>
+				<Link href={`/warehouse/${warehouseId}` as Route}>
 					<Button size="icon-sm" type="button" variant="outline">
 						<ArrowLeftIcon className="size-4" />
 					</Button>

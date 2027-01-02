@@ -344,11 +344,13 @@ type NearbyShopsTabProps = {
 	onWarehouseChange: (warehouseId: string) => void;
 	staffMap: Map<string, string>;
 	warehouses: WarehouseRecord[];
+	lockedWarehouseId?: string;
 };
 
 export function NearbyShopsTab({
 	activeStaff,
 	activeWarehouseId,
+	lockedWarehouseId,
 	onWarehouseChange,
 	staffMap,
 	warehouses,
@@ -509,27 +511,29 @@ export function NearbyShopsTab({
 					lock selected shops to a worker&apos;s Daily Beat to avoid overlap.
 				</CardDescription>
 				<div className="flex flex-wrap items-center gap-2 pt-2">
-					<Select
-						onValueChange={(value) => {
-							if (value) {
-								handleWarehouseSelect(value);
-							}
-						}}
-						value={activeWarehouseId}
-					>
-						<SelectTrigger className="w-56">
-							<SelectValue placeholder="Select warehouse">
-								{warehouseLabel}
-							</SelectValue>
-						</SelectTrigger>
-						<SelectContent>
-							{warehouses.map((wh) => (
-								<SelectItem key={wh._id} value={wh._id}>
-									{wh.name} ({wh.code})
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
+					{lockedWarehouseId ? null : (
+						<Select
+							onValueChange={(value) => {
+								if (value) {
+									handleWarehouseSelect(value);
+								}
+							}}
+							value={activeWarehouseId}
+						>
+							<SelectTrigger className="w-56">
+								<SelectValue placeholder="Select warehouse">
+									{warehouseLabel}
+								</SelectValue>
+							</SelectTrigger>
+							<SelectContent>
+								{warehouses.map((wh) => (
+									<SelectItem key={wh._id} value={wh._id}>
+										{wh.name} ({wh.code})
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					)}
 					<Select
 						onValueChange={(value) => {
 							if (value) {

@@ -125,18 +125,33 @@ export type OrgDashboardResponse = {
 	}>;
 };
 
+export type WarehouseOpenBucketSummary = {
+	_id: string;
+	bucketDate: string;
+	employeeId: string;
+	employeeName: string;
+	skuCount: number;
+	totalDispatched: number;
+	totalRemaining: number;
+	totalSold: number;
+};
+
 export type WarehouseDashboardResponse = {
 	kpis: {
+		assignedPreOrdersCount?: number;
 		billCount: number;
 		cgstPaise: number;
 		cogsPaise: number;
 		companyLossPaise: number;
 		creditCollectedPaise: number;
+		directBillCount?: number;
 		expensesPaise: number;
 		grossProfitPaise: number;
 		igstPaise?: number;
 		marketUdharPaise: number;
 		netProfitPaise: number;
+		pendingPreOrdersCount?: number;
+		preOrderBillCount?: number;
 		qtyDamaged: number;
 		qtyShort: number;
 		qtySold: number;
@@ -147,6 +162,7 @@ export type WarehouseDashboardResponse = {
 		totalGstPaise?: number;
 		totalRevenuePaise: number;
 	};
+	openBuckets?: WarehouseOpenBucketSummary[];
 	openBucketsCount: number;
 	pendingSettlements: EmployeeSettlementRecord[];
 	range: { fromDate?: string; toDate?: string };
@@ -165,6 +181,8 @@ export type EmployeeDashboardResponse = {
 		balancePaise: number;
 		customer: {
 			_id: string;
+			address?: string | null;
+			directionsUrl?: string | null;
 			name: string;
 			phone?: string | null;
 			shopName: string;
@@ -179,8 +197,11 @@ export type EmployeeDashboardResponse = {
 			packUnit: string;
 			productId: string;
 			productName: string;
+			qtyDamaged?: number;
 			qtyDispatched: number;
 			qtyRemaining: number;
+			qtyReturned?: number;
+			qtyShort?: number;
 			qtySold: number;
 			sku: string;
 			subUnit: string | null;
@@ -188,17 +209,30 @@ export type EmployeeDashboardResponse = {
 		}>;
 		warehouseId: string;
 	} | null;
+	pendingPreOrdersCount?: number;
+	pendingSettlements?: Array<{
+		_id: string;
+		expectedAmountPaise: number;
+		settlementDate: string;
+		shortageAmountPaise: number;
+		status: SettlementStatus;
+	}>;
 	recentBills: Array<{
 		_id: string;
 		billNo: string;
 		billToken: string;
+		cashPaise?: number;
 		cogsPaise?: number;
 		creditPaise: number;
 		customerShopName: string;
 		grossProfitPaise?: number;
+		preOrderNo?: string | null;
 		saleDate: string;
+		saleSource?: "DIRECT" | "PRE_ORDER";
 		share: SaleSharePayload;
 		totalAmountPaise: number;
+		warehouseUpiPaise?: number;
+		workerUpiPaise?: number;
 	}>;
 	statDate: string;
 	today: {
@@ -206,12 +240,23 @@ export type EmployeeDashboardResponse = {
 		cashPaise: number;
 		creditCollectedPaise: number;
 		creditPaise: number;
+		directBillCount?: number;
 		dueToSubmitPaise: number;
+		preOrderBillCount?: number;
 		qtySold: number;
 		totalRevenuePaise: number;
 		warehouseUpiPaise: number;
 		workerUpiPaise: number;
 	};
+	todayCollections?: Array<{
+		_id: string;
+		amountPaise: number;
+		createdAt: string;
+		customerId: string;
+		note: string | null;
+		paymentMode: CollectionPaymentMode;
+		shopName: string;
+	}>;
 };
 
 export const operationsService = {

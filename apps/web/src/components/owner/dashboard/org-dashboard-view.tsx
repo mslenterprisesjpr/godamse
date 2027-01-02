@@ -54,9 +54,9 @@ export default function OrgDashboardView() {
 					</p>
 				</div>
 				<div className="flex flex-wrap gap-2">
-					<Link href={"/owner/sales" as Route}>
+					<Link href={"/owner/warehouses" as Route}>
 						<Button size="sm" type="button">
-							Dispatch &amp; Sales
+							Warehouses
 						</Button>
 					</Link>
 					<Link href={"/owner/purchases" as Route}>

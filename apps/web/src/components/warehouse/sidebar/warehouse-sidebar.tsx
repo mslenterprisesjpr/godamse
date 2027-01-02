@@ -12,6 +12,7 @@ import {
 	BoxesIcon,
 	ClipboardListIcon,
 	LayoutDashboardIcon,
+	MapPinIcon,
 	ReceiptIcon,
 	ShoppingBagIcon,
 	UserIcon,
@@ -51,9 +52,14 @@ export function WarehouseSidebar({
 			icon: <BoxesIcon />,
 		},
 		{
-			title: "Staff (Active / Past)",
+			title: "Staff",
 			url: `${base}/employees`,
 			icon: <UsersIcon />,
+		},
+		{
+			title: "Shops & Beats",
+			url: `${base}/beats`,
+			icon: <MapPinIcon />,
 		},
 		{
 			title: "Pre-Orders",

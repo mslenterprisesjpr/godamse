@@ -43,9 +43,14 @@ import {
 import {
 	ExternalLinkIcon,
 	IndianRupeeIcon,
+	MapPinIcon,
 	MessageCircleIcon,
+	NavigationIcon,
+	PhoneIcon,
 	ReceiptIcon,
+	ShoppingBagIcon,
 } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -56,7 +61,10 @@ import {
 } from "@/hooks/use-operations";
 import { useBuckets } from "@/hooks/use-sales";
 import { ApiClientError } from "@/lib/api";
-import type { CollectionPaymentMode } from "@/services/operations.service";
+import type {
+	CollectionPaymentMode,
+	EmployeeDashboardResponse,
+} from "@/services/operations.service";
 import type {
 	EmployeeBucketRecord,
 	SaleRecord,
@@ -68,32 +76,296 @@ const MODE_LABELS: Record<CollectionPaymentMode, string> = {
 	WAREHOUSE_UPI: "Warehouse UPI (Direct)",
 };
 
-type UdharEntry = {
-	balancePaise: number;
-	customer: { shopName: string } | null;
-	customerId: string;
-	warehouseId: string;
+const SHORT_MODE_LABELS: Record<CollectionPaymentMode, string> = {
+	CASH: "Cash",
+	WORKER_UPI: "W-UPI",
+	WAREHOUSE_UPI: "WH-UPI",
 };
+
+type UdharEntry = EmployeeDashboardResponse["marketUdhar"][number];
+type RecentBillRow = EmployeeDashboardResponse["recentBills"][number];
+type PendingSettlementRow = NonNullable<
+	EmployeeDashboardResponse["pendingSettlements"]
+>[number];
+type TodayCollectionRow = NonNullable<
+	EmployeeDashboardResponse["todayCollections"]
+>[number];
 
 type EmployeeDashboardViewProps = {
 	section?: "overview" | "udhar" | "bills";
 };
 
-type RecentBillRow = {
-	_id: string;
-	billNo: string;
-	billToken: string;
-	customerShopName: string;
-	saleDate: string;
-	share: { whatsappUrl: string };
-	totalAmountPaise: number;
+const getBillPaymentSummary = (bill: RecentBillRow): string => {
+	const parts: string[] = [];
+	if ((bill.cashPaise ?? 0) > 0) {
+		parts.push(`Cash ${formatPaiseToINR(bill.cashPaise ?? 0)}`);
+	}
+	if ((bill.workerUpiPaise ?? 0) > 0) {
+		parts.push(`W-UPI ${formatPaiseToINR(bill.workerUpiPaise ?? 0)}`);
+	}
+	if ((bill.warehouseUpiPaise ?? 0) > 0) {
+		parts.push(`WH-UPI ${formatPaiseToINR(bill.warehouseUpiPaise ?? 0)}`);
+	}
+	if (bill.creditPaise > 0) {
+		parts.push(`Credit ${formatPaiseToINR(bill.creditPaise)}`);
+	}
+	return parts.join(" · ");
 };
 
-function RecentBillsCard({ bills }: { bills: RecentBillRow[] }) {
+function PendingSettlementsCard({ rows }: { rows: PendingSettlementRow[] }) {
+	if (rows.length === 0) {
+		return null;
+	}
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle className="text-base">Recent Bills</CardTitle>
+				<CardTitle className="text-base">Pending Settlements</CardTitle>
+				<CardDescription>
+					Previous day dues waiting to be submitted at the warehouse.
+				</CardDescription>
+			</CardHeader>
+			<CardContent>
+				<Table>
+					<TableHeader>
+						<TableRow>
+							<TableHead>Date</TableHead>
+							<TableHead className="text-right">Expected</TableHead>
+							<TableHead className="text-right">Pending Due</TableHead>
+							<TableHead>Status</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{rows.map((row) => (
+							<TableRow key={row._id}>
+								<TableCell>{row.settlementDate}</TableCell>
+								<TableCell className="text-right">
+									{formatPaiseToINR(row.expectedAmountPaise)}
+								</TableCell>
+								<TableCell className="text-right font-semibold">
+									{formatPaiseToINR(row.shortageAmountPaise)}
+								</TableCell>
+								<TableCell>
+									<Badge variant="secondary">{row.status}</Badge>
+								</TableCell>
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
+			</CardContent>
+		</Card>
+	);
+}
+
+function TodayCollectionsCard({ rows }: { rows: TodayCollectionRow[] }) {
+	if (rows.length === 0) {
+		return null;
+	}
+	return (
+		<Card>
+			<CardHeader>
+				<CardTitle className="text-base">
+					Today&apos;s Udhar Collections
+				</CardTitle>
+			</CardHeader>
+			<CardContent>
+				<Table>
+					<TableHeader>
+						<TableRow>
+							<TableHead>Shop</TableHead>
+							<TableHead>Mode</TableHead>
+							<TableHead className="text-right">Amount</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{rows.map((row) => (
+							<TableRow key={row._id}>
+								<TableCell className="font-medium">
+									{row.shopName}
+									{row.note ? (
+										<div className="text-muted-foreground text-xs">
+											{row.note}
+										</div>
+									) : null}
+								</TableCell>
+								<TableCell>
+									<Badge variant="outline">
+										{SHORT_MODE_LABELS[row.paymentMode]}
+									</Badge>
+								</TableCell>
+								<TableCell className="text-right font-medium">
+									{formatPaiseToINR(row.amountPaise)}
+								</TableCell>
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
+			</CardContent>
+		</Card>
+	);
+}
+
+function MarketUdharCard({
+	onCollect,
+	rows,
+	showSearch,
+}: {
+	onCollect: (row: UdharEntry) => void;
+	rows: UdharEntry[];
+	showSearch: boolean;
+}) {
+	const [search, setSearch] = useState("");
+	const normalized = search.trim().toLowerCase();
+	const filtered = normalized
+		? rows.filter((row) => {
+				const shop = row.customer?.shopName.toLowerCase() ?? "";
+				const phone = row.customer?.phone?.toLowerCase() ?? "";
+				return shop.includes(normalized) || phone.includes(normalized);
+			})
+		: rows;
+
+	return (
+		<Card>
+			<CardHeader>
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<div>
+						<CardTitle className="text-base">Mera Market Udhar</CardTitle>
+						<CardDescription>
+							Shops assigned to your route with pending udhar.
+						</CardDescription>
+					</div>
+					{showSearch ? (
+						<Input
+							className="w-56"
+							onChange={(e) => setSearch(e.target.value)}
+							placeholder="Search shop or phone..."
+							value={search}
+						/>
+					) : null}
+				</div>
+			</CardHeader>
+			<CardContent>
+				<Table>
+					<TableHeader>
+						<TableRow>
+							<TableHead>Shop</TableHead>
+							<TableHead className="text-right">Pending Udhar</TableHead>
+							<TableHead className="text-right">Action</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{filtered.length > 0 ? (
+							filtered.map((row) => (
+								<TableRow key={row._id}>
+									<TableCell>
+										<div className="font-medium">
+											{row.customer?.shopName ?? row.customerId}
+										</div>
+										<div className="text-muted-foreground text-xs">
+											{row.customer?.phone || "No phone"}
+											{row.customer?.address
+												? ` · ${row.customer.address}`
+												: ""}
+										</div>
+									</TableCell>
+									<TableCell className="text-right font-semibold">
+										{formatPaiseToINR(row.balancePaise)}
+									</TableCell>
+									<TableCell className="space-x-1 text-right">
+										{row.customer?.phone ? (
+											<a href={`tel:${row.customer.phone}`}>
+												<Button
+													size="icon-sm"
+													title="Call shop"
+													type="button"
+													variant="ghost"
+												>
+													<PhoneIcon className="size-4" />
+												</Button>
+											</a>
+										) : null}
+										{row.customer?.directionsUrl ? (
+											<a
+												href={row.customer.directionsUrl}
+												rel="noopener noreferrer"
+												target="_blank"
+											>
+												<Button
+													size="icon-sm"
+													title="Directions"
+													type="button"
+													variant="ghost"
+												>
+													<NavigationIcon className="size-4" />
+												</Button>
+											</a>
+										) : null}
+										<Button
+											onClick={() => onCollect(row)}
+											size="sm"
+											type="button"
+											variant="outline"
+										>
+											<IndianRupeeIcon className="mr-1 size-3.5" />
+											Collect
+										</Button>
+									</TableCell>
+								</TableRow>
+							))
+						) : (
+							<TableRow>
+								<TableCell
+									className="text-muted-foreground py-6 text-center"
+									colSpan={3}
+								>
+									{normalized
+										? "No matching shops found."
+										: "No pending market udhar on your route."}
+								</TableCell>
+							</TableRow>
+						)}
+					</TableBody>
+				</Table>
+			</CardContent>
+		</Card>
+	);
+}
+
+function RecentBillsCard({
+	bills,
+	showSearch,
+}: {
+	bills: RecentBillRow[];
+	showSearch: boolean;
+}) {
+	const [search, setSearch] = useState("");
+	const normalized = search.trim().toLowerCase();
+	const filtered = normalized
+		? bills.filter(
+				(bill) =>
+					bill.billNo.toLowerCase().includes(normalized) ||
+					bill.customerShopName.toLowerCase().includes(normalized)
+			)
+		: bills;
+
+	return (
+		<Card>
+			<CardHeader>
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<div>
+						<CardTitle className="text-base">Recent Bills</CardTitle>
+						<CardDescription>
+							Latest {bills.length} bill(s) with quick share and print links.
+						</CardDescription>
+					</div>
+					{showSearch ? (
+						<Input
+							className="w-56"
+							onChange={(e) => setSearch(e.target.value)}
+							placeholder="Search bill or shop..."
+							value={search}
+						/>
+					) : null}
+				</div>
 			</CardHeader>
 			<CardContent>
 				<Table>
@@ -106,58 +378,71 @@ function RecentBillsCard({ bills }: { bills: RecentBillRow[] }) {
 						</TableRow>
 					</TableHeader>
 					<TableBody>
-						{bills.length > 0 ? (
-							bills.map((bill) => (
-								<TableRow key={bill._id}>
-									<TableCell className="font-medium">
-										{bill.billNo}{" "}
-										<Badge className="ml-1" variant="outline">
-											{bill.saleDate}
-										</Badge>
-									</TableCell>
-									<TableCell>{bill.customerShopName}</TableCell>
-									<TableCell className="text-right">
-										{formatPaiseToINR(bill.totalAmountPaise)}
-									</TableCell>
-									<TableCell className="space-x-1 text-right">
-										<Link
-											href={`/i/${bill.billToken}`}
-											rel="noopener noreferrer"
-											target="_blank"
-										>
-											<Button
-												size="icon-sm"
-												title="Printable invoice"
-												type="button"
-												variant="ghost"
+						{filtered.length > 0 ? (
+							filtered.map((bill) => {
+								const paymentSummary = getBillPaymentSummary(bill);
+								return (
+									<TableRow key={bill._id}>
+										<TableCell>
+											<div className="flex flex-wrap items-center gap-1.5 font-medium">
+												<span>{bill.billNo}</span>
+												<Badge variant="outline">{bill.saleDate}</Badge>
+												{bill.saleSource === "PRE_ORDER" ? (
+													<Badge className="text-[10px]" variant="secondary">
+														PO{bill.preOrderNo ? ` · ${bill.preOrderNo}` : ""}
+													</Badge>
+												) : null}
+											</div>
+											{paymentSummary ? (
+												<div className="text-muted-foreground text-xs">
+													{paymentSummary}
+												</div>
+											) : null}
+										</TableCell>
+										<TableCell>{bill.customerShopName}</TableCell>
+										<TableCell className="text-right font-medium">
+											{formatPaiseToINR(bill.totalAmountPaise)}
+										</TableCell>
+										<TableCell className="space-x-1 text-right">
+											<Link
+												href={`/i/${bill.billToken}`}
+												rel="noopener noreferrer"
+												target="_blank"
 											>
-												<ExternalLinkIcon className="size-4" />
-											</Button>
-										</Link>
-										<a
-											href={bill.share.whatsappUrl}
-											rel="noopener noreferrer"
-											target="_blank"
-										>
-											<Button
-												size="icon-sm"
-												title="Share on WhatsApp"
-												type="button"
-												variant="ghost"
+												<Button
+													size="icon-sm"
+													title="Printable invoice"
+													type="button"
+													variant="ghost"
+												>
+													<ExternalLinkIcon className="size-4" />
+												</Button>
+											</Link>
+											<a
+												href={bill.share.whatsappUrl}
+												rel="noopener noreferrer"
+												target="_blank"
 											>
-												<MessageCircleIcon className="size-4" />
-											</Button>
-										</a>
-									</TableCell>
-								</TableRow>
-							))
+												<Button
+													size="icon-sm"
+													title="Share on WhatsApp"
+													type="button"
+													variant="ghost"
+												>
+													<MessageCircleIcon className="size-4" />
+												</Button>
+											</a>
+										</TableCell>
+									</TableRow>
+								);
+							})
 						) : (
 							<TableRow>
 								<TableCell
 									className="text-muted-foreground py-6 text-center"
 									colSpan={4}
 								>
-									No bills yet.
+									{normalized ? "No matching bills found." : "No bills yet."}
 								</TableCell>
 							</TableRow>
 						)}
@@ -165,6 +450,165 @@ function RecentBillsCard({ bills }: { bills: RecentBillRow[] }) {
 				</Table>
 			</CardContent>
 		</Card>
+	);
+}
+
+function ActiveBucketCard({
+	fullOpenBucket,
+	onNewSale,
+	openBucket,
+}: {
+	fullOpenBucket: EmployeeBucketRecord | null;
+	onNewSale: (bucket: EmployeeBucketRecord) => void;
+	openBucket: EmployeeDashboardResponse["openBucket"];
+}) {
+	return (
+		<Card>
+			<CardHeader className="flex flex-row items-center justify-between gap-2">
+				<div>
+					<CardTitle className="text-base">Active Bucket Stock</CardTitle>
+					{openBucket ? (
+						<CardDescription>
+							Dispatched on {openBucket.bucketDate}
+						</CardDescription>
+					) : null}
+				</div>
+				{fullOpenBucket ? (
+					<Button
+						onClick={() => onNewSale(fullOpenBucket)}
+						size="sm"
+						type="button"
+					>
+						<ReceiptIcon className="mr-1.5 size-4" />
+						New Sale
+					</Button>
+				) : null}
+			</CardHeader>
+			<CardContent>
+				{openBucket ? (
+					<Table>
+						<TableHeader>
+							<TableRow>
+								<TableHead>Product</TableHead>
+								<TableHead className="text-right">Dispatched</TableHead>
+								<TableHead className="text-right">Sold</TableHead>
+								<TableHead className="text-right">Left</TableHead>
+							</TableRow>
+						</TableHeader>
+						<TableBody>
+							{openBucket.items.map((item) => (
+								<TableRow key={item.productId}>
+									<TableCell className="font-medium">
+										{item.productName}
+									</TableCell>
+									<TableCell className="text-right">
+										{formatPackQuantity(
+											item.qtyDispatched,
+											item.packUnit,
+											item.subUnit,
+											item.unitsPerPack
+										)}
+									</TableCell>
+									<TableCell className="text-right">{item.qtySold}</TableCell>
+									<TableCell className="text-right font-semibold">
+										{formatPackQuantity(
+											item.qtyRemaining,
+											item.packUnit,
+											item.subUnit,
+											item.unitsPerPack
+										)}
+									</TableCell>
+								</TableRow>
+							))}
+						</TableBody>
+					</Table>
+				) : (
+					<p className="text-muted-foreground text-sm">
+						No active open bucket right now.
+					</p>
+				)}
+			</CardContent>
+		</Card>
+	);
+}
+
+function EmployeeOverviewSection({
+	dashboard,
+	fullOpenBucket,
+	onNewSale,
+	pendingSettlements,
+}: {
+	dashboard: EmployeeDashboardResponse;
+	fullOpenBucket: EmployeeBucketRecord | null;
+	onNewSale: (bucket: EmployeeBucketRecord) => void;
+	pendingSettlements: PendingSettlementRow[];
+}) {
+	const preOrderBills = dashboard.today.preOrderBillCount ?? 0;
+	const directBills = dashboard.today.directBillCount ?? 0;
+	const dueHint =
+		pendingSettlements.length > 0
+			? `${pendingSettlements.length} previous due(s) pending`
+			: "No previous dues pending";
+
+	return (
+		<>
+			<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+				<Card>
+					<CardHeader className="pb-2">
+						<CardDescription>Today&apos;s Sales</CardDescription>
+						<CardTitle className="text-2xl">
+							{formatPaiseToINR(dashboard.today.totalRevenuePaise)}
+						</CardTitle>
+						<CardDescription>
+							{dashboard.today.billCount} bill(s) · PO: {preOrderBills} ·
+							Direct: {directBills}
+						</CardDescription>
+					</CardHeader>
+				</Card>
+				<Card>
+					<CardHeader className="pb-2">
+						<CardDescription>Cash / Worker UPI</CardDescription>
+						<CardTitle className="text-lg">
+							{formatPaiseToINR(dashboard.today.cashPaise)} /{" "}
+							{formatPaiseToINR(dashboard.today.workerUpiPaise)}
+						</CardTitle>
+						<CardDescription>
+							Udhar collected:{" "}
+							{formatPaiseToINR(dashboard.today.creditCollectedPaise)}
+						</CardDescription>
+					</CardHeader>
+				</Card>
+				<Card>
+					<CardHeader className="pb-2">
+						<CardDescription>Warehouse UPI / Credit</CardDescription>
+						<CardTitle className="text-lg">
+							{formatPaiseToINR(dashboard.today.warehouseUpiPaise)} /{" "}
+							{formatPaiseToINR(dashboard.today.creditPaise)}
+						</CardTitle>
+						<CardDescription>
+							Direct to warehouse &amp; udhar bills
+						</CardDescription>
+					</CardHeader>
+				</Card>
+				<Card>
+					<CardHeader className="pb-2">
+						<CardDescription>Due to Submit Today</CardDescription>
+						<CardTitle className="text-2xl">
+							{formatPaiseToINR(dashboard.today.dueToSubmitPaise)}
+						</CardTitle>
+						<CardDescription>{dueHint}</CardDescription>
+					</CardHeader>
+				</Card>
+			</div>
+
+			<ActiveBucketCard
+				fullOpenBucket={fullOpenBucket}
+				onNewSale={onNewSale}
+				openBucket={dashboard.openBucket}
+			/>
+
+			<PendingSettlementsCard rows={pendingSettlements} />
+		</>
 	);
 }
 
@@ -250,162 +694,68 @@ export default function EmployeeDashboardView({
 	const showOverview = section === "overview";
 	const showUdhar = section === "overview" || section === "udhar";
 	const showBills = section === "overview" || section === "bills";
+	const pendingSettlements = dashboard.pendingSettlements ?? [];
+	const todayCollections = dashboard.todayCollections ?? [];
+	const pendingPreOrdersCount = dashboard.pendingPreOrdersCount ?? 0;
+	const preOrdersBadge =
+		pendingPreOrdersCount > 0 ? ` (${pendingPreOrdersCount})` : "";
 
 	return (
 		<div className="w-full space-y-6">
-			<div>
-				<h1 className="text-2xl font-bold">
-					Namaste, {dashboard.employee.name}
-				</h1>
-				<p className="text-muted-foreground text-sm">
-					Today&apos;s bucket, collections, and market udhar (
-					{dashboard.statDate}).
-				</p>
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<div>
+					<h1 className="text-2xl font-bold">
+						Namaste, {dashboard.employee.name}
+					</h1>
+					<p className="text-muted-foreground text-sm">
+						Today&apos;s bucket, collections, and market udhar (
+						{dashboard.statDate}).
+					</p>
+				</div>
+				{showOverview ? (
+					<div className="flex flex-wrap gap-2">
+						<Link href={"/employee/visits" as Route}>
+							<Button size="sm" type="button" variant="outline">
+								<MapPinIcon className="mr-1.5 size-4" />
+								My Visits
+							</Button>
+						</Link>
+						<Link href={"/employee/pre-orders" as Route}>
+							<Button size="sm" type="button" variant="outline">
+								<ShoppingBagIcon className="mr-1.5 size-4" />
+								Pre-Orders{preOrdersBadge}
+							</Button>
+						</Link>
+					</div>
+				) : null}
 			</div>
 
 			{showOverview ? (
-				<>
-					<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-						<Card>
-							<CardHeader className="pb-2">
-								<CardDescription>Today&apos;s Sales</CardDescription>
-								<CardTitle className="text-2xl">
-									{formatPaiseToINR(dashboard.today.totalRevenuePaise)}
-								</CardTitle>
-								<CardDescription>
-									{dashboard.today.billCount} bill(s)
-								</CardDescription>
-							</CardHeader>
-						</Card>
-						<Card>
-							<CardHeader className="pb-2">
-								<CardDescription>Cash / Worker UPI</CardDescription>
-								<CardTitle className="text-lg">
-									{formatPaiseToINR(dashboard.today.cashPaise)} /{" "}
-									{formatPaiseToINR(dashboard.today.workerUpiPaise)}
-								</CardTitle>
-							</CardHeader>
-						</Card>
-						<Card>
-							<CardHeader className="pb-2">
-								<CardDescription>Credit Collected Today</CardDescription>
-								<CardTitle className="text-2xl">
-									{formatPaiseToINR(dashboard.today.creditCollectedPaise)}
-								</CardTitle>
-							</CardHeader>
-						</Card>
-						<Card>
-							<CardHeader className="pb-2">
-								<CardDescription>Due to Submit Today</CardDescription>
-								<CardTitle className="text-2xl">
-									{formatPaiseToINR(dashboard.today.dueToSubmitPaise)}
-								</CardTitle>
-							</CardHeader>
-						</Card>
-					</div>
-
-					<Card>
-						<CardHeader className="flex flex-row items-center justify-between gap-2">
-							<CardTitle className="text-base">Active Bucket Stock</CardTitle>
-							{fullOpenBucket ? (
-								<Button
-									onClick={() => setSaleBucket(fullOpenBucket)}
-									size="sm"
-									type="button"
-								>
-									<ReceiptIcon className="mr-1.5 size-4" />
-									New Sale
-								</Button>
-							) : null}
-						</CardHeader>
-						<CardContent>
-							{dashboard.openBucket ? (
-								<div className="space-y-2 text-sm">
-									{dashboard.openBucket.items.map((item) => (
-										<div
-											className="flex items-center justify-between border-b pb-2 last:border-0 last:pb-0"
-											key={item.productId}
-										>
-											<span className="font-medium">{item.productName}</span>
-											<span>
-												{formatPackQuantity(
-													item.qtyRemaining,
-													item.packUnit,
-													item.subUnit,
-													item.unitsPerPack
-												)}{" "}
-												left
-											</span>
-										</div>
-									))}
-								</div>
-							) : (
-								<p className="text-muted-foreground text-sm">
-									No active open bucket right now.
-								</p>
-							)}
-						</CardContent>
-					</Card>
-				</>
+				<EmployeeOverviewSection
+					dashboard={dashboard}
+					fullOpenBucket={fullOpenBucket}
+					onNewSale={setSaleBucket}
+					pendingSettlements={pendingSettlements}
+				/>
 			) : null}
 
 			{showUdhar ? (
-				<Card>
-					<CardHeader>
-						<CardTitle className="text-base">Mera Market Udhar</CardTitle>
-						<CardDescription>
-							Shops assigned to your route with pending udhar.
-						</CardDescription>
-					</CardHeader>
-					<CardContent>
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Shop</TableHead>
-									<TableHead className="text-right">Pending Udhar</TableHead>
-									<TableHead className="text-right">Action</TableHead>
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{dashboard.marketUdhar.length > 0 ? (
-									dashboard.marketUdhar.map((row) => (
-										<TableRow key={row._id}>
-											<TableCell className="font-medium">
-												{row.customer?.shopName ?? row.customerId}
-											</TableCell>
-											<TableCell className="text-right font-semibold">
-												{formatPaiseToINR(row.balancePaise)}
-											</TableCell>
-											<TableCell className="text-right">
-												<Button
-													onClick={() => setCollectTarget(row)}
-													size="sm"
-													type="button"
-													variant="outline"
-												>
-													<IndianRupeeIcon className="mr-1 size-3.5" />
-													Collect
-												</Button>
-											</TableCell>
-										</TableRow>
-									))
-								) : (
-									<TableRow>
-										<TableCell
-											className="text-muted-foreground py-6 text-center"
-											colSpan={3}
-										>
-											No pending market udhar on your route.
-										</TableCell>
-									</TableRow>
-								)}
-							</TableBody>
-						</Table>
-					</CardContent>
-				</Card>
+				<>
+					<TodayCollectionsCard rows={todayCollections} />
+					<MarketUdharCard
+						onCollect={setCollectTarget}
+						rows={dashboard.marketUdhar}
+						showSearch={section === "udhar"}
+					/>
+				</>
 			) : null}
 
-			{showBills ? <RecentBillsCard bills={dashboard.recentBills} /> : null}
+			{showBills ? (
+				<RecentBillsCard
+					bills={dashboard.recentBills}
+					showSearch={section === "bills"}
+				/>
+			) : null}
 
 			<Dialog
 				onOpenChange={(open) => {
