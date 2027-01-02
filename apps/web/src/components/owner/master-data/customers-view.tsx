@@ -65,6 +65,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { AuditMeta } from "@/components/common/audit-meta";
 import { LocationCaptureField } from "@/components/common/location-capture-field";
 import { DailyBeatsTab } from "@/components/owner/master-data/daily-beats-tab";
 import { NearbyShopsTab } from "@/components/owner/master-data/nearby-shops-tab";
@@ -605,6 +606,12 @@ export default function CustomersView() {
 														>
 															{customer.isActive ? "Active" : "Inactive"}
 														</Badge>
+														<AuditMeta
+															timestamp={customer.updatedAt}
+															userName={
+																customer.updatedByName ?? customer.createdByName
+															}
+														/>
 													</TableCell>
 													<TableCell className="space-x-1 text-right">
 														{(() => {

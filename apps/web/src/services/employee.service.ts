@@ -46,11 +46,15 @@ export type EmployeeRecord = {
 	activeWarehouses?: ActiveWarehouseAssignment[];
 	assignedZone?: AssignedZone | null;
 	createdAt: string;
+	createdBy?: string | null;
+	createdByName?: string | null;
 	isActive: boolean;
 	name: string;
 	orgId: string;
 	phone?: string | null;
 	updatedAt: string;
+	updatedBy?: string | null;
+	updatedByName?: string | null;
 	userId?: string | null;
 };
 

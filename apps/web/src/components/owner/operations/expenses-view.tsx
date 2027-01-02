@@ -27,6 +27,7 @@ import {
 	SelectValue,
 } from "@godamse/ui/components/select";
 import { Skeleton } from "@godamse/ui/components/skeleton";
+import { Switch } from "@godamse/ui/components/switch";
 import {
 	Table,
 	TableBody,
@@ -40,21 +41,97 @@ import {
 	getTodayDateKey,
 	rupeesToPaise,
 } from "@godamse/utils";
-import { PlusIcon, Trash2Icon } from "lucide-react";
+import { PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { AuditMeta } from "@/components/common/audit-meta";
 import type { DateRangeValue } from "@/components/common/date-range-bar";
 import { DateRangeBar } from "@/components/common/date-range-bar";
 import {
 	useCreateExpense,
 	useDeleteExpense,
 	useExpenses,
+	useRestoreExpense,
 } from "@/hooks/use-operations";
 import { useWarehouses } from "@/hooks/use-warehouses";
 import { ApiClientError } from "@/lib/api";
+import type { ExpenseRecord } from "@/services/operations.service";
 
 const getErrorMessage = (error: unknown): string =>
 	error instanceof ApiClientError ? error.message : "Something went wrong";
+
+type ExpenseTableRowProps = {
+	expense: ExpenseRecord;
+	onDelete: (id: string) => Promise<void>;
+	onRestore: (id: string) => Promise<void>;
+};
+
+function ExpenseTableRow({
+	expense,
+	onDelete,
+	onRestore,
+}: ExpenseTableRowProps) {
+	const isDeleted = expense.isActive === false;
+	return (
+		<TableRow className={isDeleted ? "opacity-60" : undefined}>
+			<TableCell>{expense.expenseDate}</TableCell>
+			<TableCell>
+				<div className="flex flex-wrap items-center gap-1.5 font-medium">
+					<span>{expense.category}</span>
+					{isDeleted ? (
+						<Badge className="text-[10px]" variant="secondary">
+							Deleted
+						</Badge>
+					) : null}
+				</div>
+				{isDeleted ? (
+					<AuditMeta
+						actionLabel="Deleted"
+						timestamp={expense.deletedAt}
+						userName={expense.deletedByName}
+					/>
+				) : (
+					<AuditMeta
+						timestamp={expense.updatedAt ?? expense.createdAt}
+						userName={expense.updatedByName ?? expense.createdByName}
+					/>
+				)}
+			</TableCell>
+			<TableCell>
+				<Badge variant="outline">
+					{expense.warehouse ? expense.warehouse.code : "Org-wide"}
+				</Badge>
+			</TableCell>
+			<TableCell>{expense.note || "—"}</TableCell>
+			<TableCell className="text-right font-medium">
+				{formatPaiseToINR(expense.amountPaise)}
+			</TableCell>
+			<TableCell className="text-right">
+				{isDeleted ? (
+					<Button
+						onClick={() => onRestore(expense._id)}
+						size="icon-sm"
+						title="Restore expense"
+						type="button"
+						variant="ghost"
+					>
+						<RotateCcwIcon className="size-4" />
+					</Button>
+				) : (
+					<Button
+						onClick={() => onDelete(expense._id)}
+						size="icon-sm"
+						title="Delete expense"
+						type="button"
+						variant="ghost"
+					>
+						<Trash2Icon className="text-destructive size-4" />
+					</Button>
+				)}
+			</TableCell>
+		</TableRow>
+	);
+}
 
 type ExpensesViewProps = {
 	lockedWarehouseId?: string;
@@ -64,6 +141,7 @@ export default function ExpensesView({
 	lockedWarehouseId,
 }: ExpensesViewProps = {}) {
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
+	const [includeInactive, setIncludeInactive] = useState(false);
 	const [dateRange, setDateRange] = useState<DateRangeValue>({});
 	const [warehouseId, setWarehouseId] = useState(
 		lockedWarehouseId ?? "__org__"
@@ -83,10 +161,12 @@ export default function ExpensesView({
 		warehouseId: lockedWarehouseId,
 		fromDate: dateRange.fromDate,
 		toDate: dateRange.toDate,
+		includeInactive,
 		limit: 50,
 	});
 	const createMutation = useCreateExpense();
 	const deleteMutation = useDeleteExpense();
+	const restoreMutation = useRestoreExpense();
 
 	const expenses = data?.data ?? [];
 	const selectedWarehouseLabel =
@@ -129,6 +209,15 @@ export default function ExpensesView({
 		}
 	};
 
+	const handleRestore = async (id: string) => {
+		try {
+			await restoreMutation.mutateAsync(id);
+			toast.success("Expense restored");
+		} catch (error) {
+			toast.error(getErrorMessage(error));
+		}
+	};
+
 	return (
 		<div className="space-y-4">
 			<div className="flex flex-wrap items-center justify-between gap-3">
@@ -153,6 +242,14 @@ export default function ExpensesView({
 					<CardDescription>
 						{data?.pagination.total ?? 0} total expense(s)
 					</CardDescription>
+					<div className="flex items-center gap-2 pt-2">
+						<Switch
+							checked={includeInactive}
+							id="exp-inactive"
+							onCheckedChange={setIncludeInactive}
+						/>
+						<Label htmlFor="exp-inactive">Show deleted</Label>
+					</div>
 				</CardHeader>
 				<CardContent>
 					{isPending ? (
@@ -172,34 +269,12 @@ export default function ExpensesView({
 							<TableBody>
 								{expenses.length > 0 ? (
 									expenses.map((expense) => (
-										<TableRow key={expense._id}>
-											<TableCell>{expense.expenseDate}</TableCell>
-											<TableCell className="font-medium">
-												{expense.category}
-											</TableCell>
-											<TableCell>
-												<Badge variant="outline">
-													{expense.warehouse
-														? expense.warehouse.code
-														: "Org-wide"}
-												</Badge>
-											</TableCell>
-											<TableCell>{expense.note || "—"}</TableCell>
-											<TableCell className="text-right font-medium">
-												{formatPaiseToINR(expense.amountPaise)}
-											</TableCell>
-											<TableCell className="text-right">
-												<Button
-													onClick={() => handleDelete(expense._id)}
-													size="icon-sm"
-													title="Delete expense"
-													type="button"
-													variant="ghost"
-												>
-													<Trash2Icon className="text-destructive size-4" />
-												</Button>
-											</TableCell>
-										</TableRow>
+										<ExpenseTableRow
+											expense={expense}
+											key={expense._id}
+											onDelete={handleDelete}
+											onRestore={handleRestore}
+										/>
 									))
 								) : (
 									<TableRow>

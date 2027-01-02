@@ -1,5 +1,6 @@
 import { Supplier } from "@godamse/db/models/supplier.model";
 import { HTTPException } from "hono/http-exception";
+import { attachAuditUserNames } from "../../lib/audit-users";
 import { escapeRegex } from "../../lib/regex";
 import type {
 	CreateSupplierInput,
@@ -29,7 +30,12 @@ export const listSuppliers = async (orgId: string, query: ListMasterQuery) => {
 		Supplier.countDocuments(filter),
 	]);
 
-	return { items, total, page: query.page, limit: query.limit };
+	return {
+		items: await attachAuditUserNames(items),
+		total,
+		page: query.page,
+		limit: query.limit,
+	};
 };
 
 export const getSupplierById = async (orgId: string, id: string) => {

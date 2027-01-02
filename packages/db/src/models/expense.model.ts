@@ -13,13 +13,16 @@ const expenseSchema = new Schema(
 		amountPaise: { type: Number, required: true, min: 1 },
 		expenseDate: { type: String, required: true },
 		note: { type: String, trim: true, default: null },
+		isActive: { type: Boolean, required: true, default: true },
+		deletedBy: { type: String, default: null },
+		deletedAt: { type: Date, default: null },
 		createdBy: { type: String, required: true },
 		updatedBy: { type: String, default: null },
 	},
 	{ collection: "expenses", timestamps: true }
 );
 
-expenseSchema.index({ orgId: 1, expenseDate: -1 });
+expenseSchema.index({ orgId: 1, isActive: 1, expenseDate: -1 });
 expenseSchema.index({ orgId: 1, warehouseId: 1, expenseDate: -1 });
 
 export type ExpenseDocument = InferSchemaType<typeof expenseSchema>;

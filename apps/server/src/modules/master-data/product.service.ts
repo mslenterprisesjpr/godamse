@@ -1,5 +1,6 @@
 import { Product } from "@godamse/db/models/product.model";
 import { HTTPException } from "hono/http-exception";
+import { attachAuditUserNames } from "../../lib/audit-users";
 import { escapeRegex } from "../../lib/regex";
 import type {
 	CreateProductInput,
@@ -29,7 +30,12 @@ export const listProducts = async (orgId: string, query: ListMasterQuery) => {
 		Product.countDocuments(filter),
 	]);
 
-	return { items, total, page: query.page, limit: query.limit };
+	return {
+		items: await attachAuditUserNames(items),
+		total,
+		page: query.page,
+		limit: query.limit,
+	};
 };
 
 export const getProductById = async (orgId: string, id: string) => {

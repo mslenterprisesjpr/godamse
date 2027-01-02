@@ -97,6 +97,10 @@ export const listExpensesQuerySchema = z.object({
 	category: z.string().trim().optional(),
 	fromDate: dateKeySchema.optional(),
 	toDate: dateKeySchema.optional(),
+	includeInactive: z
+		.enum(["true", "false"])
+		.transform((val) => val === "true")
+		.optional(),
 	page: z.coerce.number().int().positive().default(1),
 	limit: z.coerce.number().int().positive().max(100).default(30),
 });

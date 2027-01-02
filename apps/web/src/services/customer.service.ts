@@ -10,6 +10,8 @@ export type CustomerRecord = {
 	_id: string;
 	address?: string | null;
 	createdAt: string;
+	createdBy?: string | null;
+	createdByName?: string | null;
 	gstin?: string | null;
 	isActive: boolean;
 	location?: GeoPoint | null;
@@ -21,6 +23,8 @@ export type CustomerRecord = {
 	phone?: string | null;
 	shopName: string;
 	updatedAt: string;
+	updatedBy?: string | null;
+	updatedByName?: string | null;
 };
 
 export type NearbyCustomerRecord = {

@@ -67,9 +67,18 @@ export type ExpenseRecord = {
 	amountPaise: number;
 	category: string;
 	createdAt: string;
+	createdBy?: string | null;
+	createdByName?: string | null;
+	deletedAt?: string | null;
+	deletedBy?: string | null;
+	deletedByName?: string | null;
 	expenseDate: string;
+	isActive?: boolean;
 	note?: string | null;
 	orgId: string;
+	updatedAt?: string | null;
+	updatedBy?: string | null;
+	updatedByName?: string | null;
 	warehouse?: WarehouseRecord | null;
 	warehouseId?: string | null;
 };
@@ -261,13 +270,25 @@ export const operationsService = {
 		params: {
 			category?: string;
 			fromDate?: string;
+			includeInactive?: boolean;
 			limit?: number;
 			page?: number;
 			toDate?: string;
 			warehouseId?: string;
 		} = {},
 		signal?: AbortSignal
-	) => apiClient.get<ApiPaginated<ExpenseRecord>>("/expenses", params, signal),
+	) =>
+		apiClient.get<ApiPaginated<ExpenseRecord>>(
+			"/expenses",
+			{
+				...params,
+				includeInactive:
+					params.includeInactive === undefined
+						? undefined
+						: String(params.includeInactive),
+			},
+			signal
+		),
 
 	createExpense: (payload: {
 		amountPaise: number;
@@ -279,6 +300,9 @@ export const operationsService = {
 
 	deleteExpense: (id: string) =>
 		apiClient.delete<ApiSuccess<ExpenseRecord>>(`/expenses/${id}`),
+
+	restoreExpense: (id: string) =>
+		apiClient.patch<ApiSuccess<ExpenseRecord>>(`/expenses/${id}/restore`, {}),
 
 	getOrgDashboard: (
 		params: { fromDate?: string; toDate?: string } = {},

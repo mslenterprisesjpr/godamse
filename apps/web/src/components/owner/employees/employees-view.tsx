@@ -45,6 +45,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { AuditMeta } from "@/components/common/audit-meta";
 import { EmployeeCredentialsDialog } from "@/components/owner/employees/employee-credentials-dialog";
 import type {
 	LoginMode,
@@ -229,6 +230,10 @@ function EmployeeTableRow({
 				<Badge variant={employee.isActive ? "default" : "secondary"}>
 					{employee.isActive ? "Active" : "Inactive"}
 				</Badge>
+				<AuditMeta
+					timestamp={employee.updatedAt}
+					userName={employee.updatedByName ?? employee.createdByName}
+				/>
 			</TableCell>
 			<TableCell className="space-x-1 text-right">
 				{employee.isActive ? (

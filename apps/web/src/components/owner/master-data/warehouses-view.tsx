@@ -35,6 +35,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
+import { AuditMeta } from "@/components/common/audit-meta";
 import { LocationCaptureField } from "@/components/common/location-capture-field";
 import { ToggleActiveButton } from "@/components/owner/toggle-active-button";
 import {
@@ -239,6 +240,12 @@ export default function WarehousesView() {
 												>
 													{warehouse.isActive ? "Active" : "Inactive"}
 												</Badge>
+												<AuditMeta
+													timestamp={warehouse.updatedAt}
+													userName={
+														warehouse.updatedByName ?? warehouse.createdByName
+													}
+												/>
 											</TableCell>
 											<TableCell className="space-x-1 text-right">
 												<Link

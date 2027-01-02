@@ -67,7 +67,11 @@ export const getOrgDashboard = async (
 	range: DashboardRangeQuery
 ) => {
 	const statMatch = { orgId, ...buildDateMatch("statDate", range) };
-	const expenseMatch = { orgId, ...buildDateMatch("expenseDate", range) };
+	const expenseMatch = {
+		orgId,
+		isActive: { $ne: false },
+		...buildDateMatch("expenseDate", range),
+	};
 	const settlementMatch = {
 		orgId,
 		...buildDateMatch("settlementDate", range),
@@ -259,6 +263,7 @@ export const getWarehouseDashboard = async (
 	const expenseMatch = {
 		orgId,
 		warehouseId,
+		isActive: { $ne: false },
 		...buildDateMatch("expenseDate", range),
 	};
 	const settlementMatch = {

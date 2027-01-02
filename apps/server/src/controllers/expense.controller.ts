@@ -11,6 +11,7 @@ import {
 	createExpense,
 	deleteExpense,
 	listExpenses,
+	restoreExpense,
 } from "../modules/expenses/expense.service";
 import {
 	createExpenseSchema,
@@ -57,6 +58,26 @@ export const deleteExpenseHandler = factory.defineHandler({
 	} else {
 		await assertOrgAdmin(orgId, userId);
 	}
-	const deleted = await deleteExpense(orgId, param.id);
+	const deleted = await deleteExpense(orgId, param.id, userId);
 	return apiSuccess(deleted, "Expense deleted");
+});
+
+export const restoreExpenseHandler = factory.defineHandler({
+	param: expenseIdParamSchema,
+})(requireOrg, async (c, { param }) => {
+	const orgId = getOrgId(c);
+	const userId = getUserId(c);
+	const existing = await Expense.findOne({ _id: param.id, orgId })
+		.select({ warehouseId: 1 })
+		.lean();
+	if (!existing) {
+		throw new HTTPException(404, { message: "Expense not found" });
+	}
+	if (existing.warehouseId) {
+		await assertWarehouseAccess(orgId, userId, existing.warehouseId);
+	} else {
+		await assertOrgAdmin(orgId, userId);
+	}
+	const restored = await restoreExpense(orgId, param.id, userId);
+	return apiSuccess(restored, "Expense restored");
 });

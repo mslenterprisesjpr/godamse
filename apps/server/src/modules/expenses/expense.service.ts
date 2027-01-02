@@ -2,6 +2,7 @@ import { Expense } from "@godamse/db/models/expense.model";
 import { Warehouse } from "@godamse/db/models/warehouse.model";
 import { getTodayDateKey } from "@godamse/utils";
 import { HTTPException } from "hono/http-exception";
+import { attachAuditUserNames } from "../../lib/audit-users";
 import type {
 	CreateExpenseInput,
 	ListExpensesQuery,
@@ -36,6 +37,9 @@ export const createExpense = async (
 
 export const listExpenses = async (orgId: string, query: ListExpensesQuery) => {
 	const filter: Record<string, unknown> = { orgId };
+	if (!query.includeInactive) {
+		filter.isActive = { $ne: false };
+	}
 	if (query.warehouseId) {
 		filter.warehouseId =
 			query.warehouseId === "__org__" ? null : query.warehouseId;
@@ -77,7 +81,8 @@ export const listExpenses = async (orgId: string, query: ListExpensesQuery) => {
 	}).lean();
 	const warehouseMap = new Map(warehouses.map((doc) => [doc._id, doc]));
 
-	const items = expenses.map((doc) => ({
+	const enriched = await attachAuditUserNames(expenses);
+	const items = enriched.map((doc) => ({
 		...doc,
 		warehouse: doc.warehouseId
 			? (warehouseMap.get(doc.warehouseId) ?? null)
@@ -87,10 +92,48 @@ export const listExpenses = async (orgId: string, query: ListExpensesQuery) => {
 	return { items, total, page: query.page, limit: query.limit };
 };
 
-export const deleteExpense = async (orgId: string, id: string) => {
-	const deleted = await Expense.findOneAndDelete({ _id: id, orgId }).lean();
+export const deleteExpense = async (
+	orgId: string,
+	id: string,
+	actorUserId?: string
+) => {
+	const deleted = await Expense.findOneAndUpdate(
+		{ _id: id, orgId },
+		{
+			$set: {
+				isActive: false,
+				deletedBy: actorUserId ?? null,
+				deletedAt: new Date(),
+				updatedBy: actorUserId ?? null,
+			},
+		},
+		{ new: true }
+	).lean();
 	if (!deleted) {
 		throw new HTTPException(404, { message: "Expense not found" });
 	}
 	return deleted;
+};
+
+export const restoreExpense = async (
+	orgId: string,
+	id: string,
+	actorUserId?: string
+) => {
+	const restored = await Expense.findOneAndUpdate(
+		{ _id: id, orgId },
+		{
+			$set: {
+				isActive: true,
+				deletedBy: null,
+				deletedAt: null,
+				updatedBy: actorUserId ?? null,
+			},
+		},
+		{ new: true }
+	).lean();
+	if (!restored) {
+		throw new HTTPException(404, { message: "Expense not found" });
+	}
+	return restored;
 };

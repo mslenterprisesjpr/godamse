@@ -7,6 +7,7 @@ import { generateId, toGeoPoint } from "@godamse/utils";
 import { hashPassword } from "better-auth/crypto";
 import { HTTPException } from "hono/http-exception";
 import { ENV } from "../../env.server";
+import { attachAuditUserNames } from "../../lib/audit-users";
 import { sendEmployeeCredentialsEmail } from "../../lib/email";
 import { escapeRegex } from "../../lib/regex";
 import type {
@@ -291,7 +292,8 @@ export const listEmployees = async (
 		mappingsByEmployee.set(row.employeeId, existing);
 	}
 
-	const items = employees.map((emp) => ({
+	const enrichedEmployees = await attachAuditUserNames(employees);
+	const items = enrichedEmployees.map((emp) => ({
 		...emp,
 		activeWarehouses: mappingsByEmployee.get(emp._id) ?? [],
 	}));

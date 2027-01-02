@@ -115,6 +115,7 @@ export const useExpenses = (
 	params: {
 		category?: string;
 		fromDate?: string;
+		includeInactive?: boolean;
 		limit?: number;
 		page?: number;
 		toDate?: string;
@@ -148,6 +149,16 @@ export const useDeleteExpense = () => {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: (id: string) => operationsService.deleteExpense(id),
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: operationsQueryKeys.all });
+		},
+	});
+};
+
+export const useRestoreExpense = () => {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (id: string) => operationsService.restoreExpense(id),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: operationsQueryKeys.all });
 		},

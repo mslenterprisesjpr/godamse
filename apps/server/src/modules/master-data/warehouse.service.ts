@@ -1,6 +1,7 @@
 import { Warehouse } from "@godamse/db/models/warehouse.model";
 import { toGeoPoint } from "@godamse/utils";
 import { HTTPException } from "hono/http-exception";
+import { attachAuditUserNames } from "../../lib/audit-users";
 import { escapeRegex } from "../../lib/regex";
 import type {
 	CreateWarehouseInput,
@@ -36,7 +37,12 @@ export const listWarehouses = async (orgId: string, query: ListMasterQuery) => {
 		Warehouse.countDocuments(filter),
 	]);
 
-	return { items, total, page: query.page, limit: query.limit };
+	return {
+		items: await attachAuditUserNames(items),
+		total,
+		page: query.page,
+		limit: query.limit,
+	};
 };
 
 export const getWarehouseById = async (orgId: string, id: string) => {

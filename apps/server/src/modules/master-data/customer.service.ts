@@ -10,6 +10,7 @@ import {
 	toGeoPoint,
 } from "@godamse/utils";
 import { HTTPException } from "hono/http-exception";
+import { attachAuditUserNames } from "../../lib/audit-users";
 import { escapeRegex } from "../../lib/regex";
 import type {
 	AssignCustomerEmployeeInput,
@@ -61,7 +62,12 @@ export const listCustomers = async (orgId: string, query: ListMasterQuery) => {
 		Customer.countDocuments(filter),
 	]);
 
-	return { items, total, page: query.page, limit: query.limit };
+	return {
+		items: await attachAuditUserNames(items),
+		total,
+		page: query.page,
+		limit: query.limit,
+	};
 };
 
 export const getCustomerById = async (orgId: string, id: string) => {
@@ -350,7 +356,12 @@ export const listCustomerBalances = async (
 		customer: customerMap.get(entry.customerId) ?? null,
 	}));
 
-	return { items, total, page: query.page, limit: query.limit };
+	return {
+		items: await attachAuditUserNames(items),
+		total,
+		page: query.page,
+		limit: query.limit,
+	};
 };
 
 export const assignCustomerEmployee = async (

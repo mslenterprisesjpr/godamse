@@ -14,6 +14,8 @@ export type WarehouseRecord = {
 	address?: string | null;
 	code: string;
 	createdAt: string;
+	createdBy?: string | null;
+	createdByName?: string | null;
 	gstin?: string | null;
 	isActive: boolean;
 	location?: GeoPoint | null;
@@ -22,6 +24,8 @@ export type WarehouseRecord = {
 	orgId: string;
 	phone?: string | null;
 	updatedAt: string;
+	updatedBy?: string | null;
+	updatedByName?: string | null;
 	upiId?: string | null;
 };
 
