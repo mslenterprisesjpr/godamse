@@ -8,6 +8,7 @@ import { StockLedger } from "@godamse/db/models/stock-ledger.model";
 import { Warehouse } from "@godamse/db/models/warehouse.model";
 import { generateId, getTodayDateKey } from "@godamse/utils";
 import { HTTPException } from "hono/http-exception";
+import { attachAuditUserNames } from "../../lib/audit-users";
 import type {
 	DispatchBucketInput,
 	ListBucketsQuery,
@@ -435,6 +436,15 @@ export const listBuckets = async (orgId: string, query: ListBucketsQuery) => {
 	}
 	if (query.bucketDate) {
 		filter.bucketDate = query.bucketDate;
+	} else if (query.fromDate || query.toDate) {
+		const dateRange: Record<string, string> = {};
+		if (query.fromDate) {
+			dateRange.$gte = query.fromDate;
+		}
+		if (query.toDate) {
+			dateRange.$lte = query.toDate;
+		}
+		filter.bucketDate = dateRange;
 	}
 
 	const skip = (query.page - 1) * query.limit;
@@ -454,7 +464,8 @@ export const listBuckets = async (orgId: string, query: ListBucketsQuery) => {
 	}).lean();
 	const warehouseMap = new Map(warehouses.map((doc) => [doc._id, doc]));
 
-	const items = buckets.map((doc) => ({
+	const enriched = await attachAuditUserNames(buckets);
+	const items = enriched.map((doc) => ({
 		...doc,
 		warehouse: warehouseMap.get(doc.warehouseId) ?? null,
 		productSummary: summarizeBucketItems(doc.items),

@@ -34,6 +34,8 @@ export const listBucketsQuerySchema = z.object({
 	employeeId: z.string().trim().optional(),
 	status: z.enum(BUCKET_STATUSES).optional(),
 	bucketDate: dateKeySchema.optional(),
+	fromDate: dateKeySchema.optional(),
+	toDate: dateKeySchema.optional(),
 	page: z.coerce.number().int().positive().default(1),
 	limit: z.coerce.number().int().positive().max(100).default(20),
 });

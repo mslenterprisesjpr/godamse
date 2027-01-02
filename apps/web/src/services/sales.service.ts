@@ -35,6 +35,7 @@ export type EmployeeBucketRecord = {
 	clientRequestId?: string | null;
 	closedAt?: string | null;
 	createdAt: string;
+	createdByName?: string | null;
 	dispatchedAt: string;
 	employeeId: string;
 	employeeName: string;
@@ -42,6 +43,7 @@ export type EmployeeBucketRecord = {
 	orgId: string;
 	productSummary: BucketProductSummary[];
 	status: BucketStatus;
+	updatedByName?: string | null;
 	warehouse?: WarehouseRecord | null;
 	warehouseId: string;
 };
@@ -206,9 +208,11 @@ export type CreateSalePayload = {
 export type ListBucketsParams = {
 	bucketDate?: string;
 	employeeId?: string;
+	fromDate?: string;
 	limit?: number;
 	page?: number;
 	status?: BucketStatus;
+	toDate?: string;
 	warehouseId?: string;
 };
 

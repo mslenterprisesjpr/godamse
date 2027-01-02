@@ -52,6 +52,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import type { DateRangeValue } from "@/components/common/date-range-bar";
 import { DateRangeBar } from "@/components/common/date-range-bar";
+import { BucketHistoryTab } from "@/components/owner/sales/bucket-history-tab";
 import { CloseBucketDialog } from "@/components/owner/sales/close-bucket-dialog";
 import { CreateSaleDialog } from "@/components/owner/sales/create-sale-dialog";
 import { DispatchBucketDialog } from "@/components/owner/sales/dispatch-bucket-dialog";
@@ -456,6 +457,7 @@ export default function SalesView({ lockedWarehouseId }: SalesViewProps = {}) {
 					<TabsTrigger value="buckets">
 						Open Buckets ({openBuckets.length})
 					</TabsTrigger>
+					<TabsTrigger value="history">Bucket History</TabsTrigger>
 					<TabsTrigger value="sales">
 						Sales &amp; Bills ({sales.length})
 					</TabsTrigger>
@@ -536,6 +538,16 @@ export default function SalesView({ lockedWarehouseId }: SalesViewProps = {}) {
 							)}
 						</div>
 					)}
+				</TabsContent>
+
+				<TabsContent className="pt-2" value="history">
+					<BucketHistoryTab
+						dateRange={dateRange}
+						employeeId={
+							filterEmployeeId === "__all__" ? undefined : filterEmployeeId
+						}
+						warehouseId={resolvedWarehouseId}
+					/>
 				</TabsContent>
 
 				<TabsContent className="pt-2" value="sales">
