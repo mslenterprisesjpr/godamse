@@ -25,12 +25,6 @@ export type MemberOption = {
 	userId: string;
 };
 
-const LOGIN_MODE_LABELS: Record<LoginMode, string> = {
-	none: "No login (Field only)",
-	create: "Create login now (Email + Password)",
-	existing: "Link existing org member",
-};
-
 const ORG_ROLE_LABELS: Record<AssignableOrgRole, string> = {
 	member: "Member (Staff / Manager)",
 	admin: "Admin (Full org access)",
@@ -91,40 +85,21 @@ export function EmployeeLoginFields({
 	if (isEditing || loginMode === "existing") {
 		return (
 			<div className="space-y-3">
-				{isEditing ? null : (
-					<div className="space-y-2">
-						<Label htmlFor="emp-login-mode">App Login Access</Label>
-						<Select
-							onValueChange={(value) => {
-								if (
-									value === "none" ||
-									value === "create" ||
-									value === "existing"
-								) {
-									onLoginModeChange(value);
-								}
-							}}
-							value={loginMode}
-						>
-							<SelectTrigger className="w-full" id="emp-login-mode">
-								<SelectValue placeholder="Choose login mode">
-									{LOGIN_MODE_LABELS[loginMode]}
-								</SelectValue>
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="create">
-									Create login now (Email + Password)
-								</SelectItem>
-								<SelectItem value="none">No login (Field only)</SelectItem>
-								<SelectItem value="existing">
-									Link existing org member
-								</SelectItem>
-							</SelectContent>
-						</Select>
-					</div>
-				)}
 				<div className="space-y-2">
-					<Label htmlFor="emp-userid">Link Org Member</Label>
+					<div className="flex items-center justify-between gap-2">
+						<Label htmlFor="emp-userid">Link Existing Org Member</Label>
+						{isEditing ? null : (
+							<Button
+								className="h-auto p-0 text-xs"
+								onClick={() => onLoginModeChange("create")}
+								size="xs"
+								type="button"
+								variant="link"
+							>
+								Create new login instead
+							</Button>
+						)}
+					</div>
 					<Select onValueChange={onSelectMember} value={userId || "__none__"}>
 						<SelectTrigger className="w-full" id="emp-userid">
 							<SelectValue placeholder="No login (Field worker only)">
@@ -150,32 +125,38 @@ export function EmployeeLoginFields({
 	return (
 		<div className="space-y-3">
 			<div className="space-y-2">
-				<Label htmlFor="emp-login-mode">App Login Access</Label>
-				<Select
-					onValueChange={(value) => {
-						if (
-							value === "none" ||
-							value === "create" ||
-							value === "existing"
-						) {
-							onLoginModeChange(value);
-						}
-					}}
-					value={loginMode}
-				>
-					<SelectTrigger className="w-full" id="emp-login-mode">
-						<SelectValue placeholder="Choose login mode">
-							{LOGIN_MODE_LABELS[loginMode]}
-						</SelectValue>
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="create">
-							Create login now (Email + Password)
-						</SelectItem>
-						<SelectItem value="none">No login (Field only)</SelectItem>
-						<SelectItem value="existing">Link existing org member</SelectItem>
-					</SelectContent>
-				</Select>
+				<div className="flex items-center justify-between gap-2">
+					<p className="text-sm leading-none font-medium">App Login Access</p>
+					{memberOptions.length > 0 ? (
+						<Button
+							className="h-auto p-0 text-xs"
+							onClick={() => onLoginModeChange("existing")}
+							size="xs"
+							type="button"
+							variant="link"
+						>
+							Link existing member
+						</Button>
+					) : null}
+				</div>
+				<div className="grid grid-cols-2 gap-2">
+					<Button
+						onClick={() => onLoginModeChange("create")}
+						size="sm"
+						type="button"
+						variant={loginMode === "create" ? "default" : "outline"}
+					>
+						Create Login
+					</Button>
+					<Button
+						onClick={() => onLoginModeChange("none")}
+						size="sm"
+						type="button"
+						variant={loginMode === "none" ? "default" : "outline"}
+					>
+						No Login (Field Only)
+					</Button>
+				</div>
 			</div>
 
 			{loginMode === "create" ? (

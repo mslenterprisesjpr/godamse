@@ -19,7 +19,17 @@ import {
 } from "@godamse/ui/components/select";
 import { Skeleton } from "@godamse/ui/components/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
-import { Building2, Check, MailPlus, Plus } from "lucide-react";
+import {
+	Building2,
+	Check,
+	ChevronDown,
+	ChevronUp,
+	MailPlus,
+	Plus,
+	UserPlus,
+} from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -65,6 +75,108 @@ type OrgSwitcherProps = {
 	userName: string;
 };
 
+type OrgInviteSectionProps = {
+	inviteEmail: string;
+	inviteRole: "admin" | "member";
+	isInviting: boolean;
+	onInviteEmailChange: (value: string) => void;
+	onInviteRoleChange: (role: "admin" | "member") => void;
+	onSubmit: (e: React.FormEvent<HTMLFormElement>) => Promise<void>;
+	onToggle: () => void;
+	pendingCount: number;
+	showInviteFlow: boolean;
+};
+
+function OrgInviteSection({
+	inviteEmail,
+	inviteRole,
+	isInviting,
+	onInviteEmailChange,
+	onInviteRoleChange,
+	onSubmit,
+	onToggle,
+	pendingCount,
+	showInviteFlow,
+}: OrgInviteSectionProps) {
+	return (
+		<Card>
+			<CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+				<div className="space-y-1">
+					<CardTitle className="flex items-center gap-2 text-base">
+						<UserPlus className="h-4 w-4" />
+						Add Staff &amp; Team Access
+					</CardTitle>
+					<CardDescription>
+						For drivers, workers, and managers, create logins directly from
+						Employees (no email verification wait). Use email invite only for
+						co-admins or existing GodamSe users.
+					</CardDescription>
+				</div>
+				<div className="flex flex-wrap items-center gap-2">
+					<Link href={"/owner/employees" as Route}>
+						<Button size="sm" type="button">
+							Go to Employees
+						</Button>
+					</Link>
+					<Button onClick={onToggle} size="sm" type="button" variant="outline">
+						<MailPlus className="mr-1.5 h-4 w-4" />
+						{showInviteFlow ? "Hide Email Invite" : "Email Invite"}
+						{pendingCount > 0 ? ` (${pendingCount})` : ""}
+						{showInviteFlow ? (
+							<ChevronUp className="ml-1.5 h-4 w-4" />
+						) : (
+							<ChevronDown className="ml-1.5 h-4 w-4" />
+						)}
+					</Button>
+				</div>
+			</CardHeader>
+			{showInviteFlow ? (
+				<CardContent className="space-y-4 border-t pt-4">
+					<form
+						className="flex flex-col gap-3 sm:flex-row sm:items-end"
+						onSubmit={onSubmit}
+					>
+						<div className="flex-1 space-y-2">
+							<Label htmlFor="invite-email">
+								Existing User / Co-Admin Email
+							</Label>
+							<Input
+								id="invite-email"
+								onChange={(e) => onInviteEmailChange(e.target.value)}
+								placeholder="partner@example.com"
+								type="email"
+								value={inviteEmail}
+							/>
+						</div>
+						<div className="space-y-2">
+							<Label htmlFor="invite-role">Role</Label>
+							<Select
+								onValueChange={(value) => {
+									onInviteRoleChange(value === "admin" ? "admin" : "member");
+								}}
+								value={inviteRole}
+							>
+								<SelectTrigger className="w-32" id="invite-role">
+									<SelectValue placeholder="Select role">
+										{INVITE_ROLE_LABELS[inviteRole]}
+									</SelectValue>
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="member">Member</SelectItem>
+									<SelectItem value="admin">Admin</SelectItem>
+								</SelectContent>
+							</Select>
+						</div>
+						<Button disabled={isInviting} type="submit">
+							{isInviting ? "Sending..." : "Send Invite"}
+						</Button>
+					</form>
+				</CardContent>
+			) : null}
+		</Card>
+	);
+}
+
 export default function OrgSwitcher({
 	activeOrganizationId,
 	userEmail,
@@ -93,6 +205,7 @@ export default function OrgSwitcher({
 	const [inviteEmail, setInviteEmail] = useState("");
 	const [inviteRole, setInviteRole] = useState<"admin" | "member">("member");
 	const [isInviting, setIsInviting] = useState(false);
+	const [showInviteFlow, setShowInviteFlow] = useState(false);
 
 	const handleNameChange = (value: string) => {
 		setOrgName(value);
@@ -320,65 +433,6 @@ export default function OrgSwitcher({
 						organizationName={activeOrg.name}
 					/>
 
-					<Card>
-						<CardHeader>
-							<CardTitle className="flex items-center gap-2">
-								<MailPlus className="h-5 w-5" />
-								Invite Team Member to {activeOrg.name}
-							</CardTitle>
-							<CardDescription>
-								Invite an admin or manager by email. They will receive an
-								invitation link via email and must verify that address to join.
-							</CardDescription>
-						</CardHeader>
-						<CardContent>
-							<form
-								className="flex flex-col gap-3 sm:flex-row sm:items-end"
-								onSubmit={handleInvite}
-							>
-								<div className="flex-1 space-y-2">
-									<Label htmlFor="invite-email">Email</Label>
-									<Input
-										id="invite-email"
-										onChange={(e) => setInviteEmail(e.target.value)}
-										placeholder="manager@example.com"
-										type="email"
-										value={inviteEmail}
-									/>
-								</div>
-								<div className="space-y-2">
-									<Label htmlFor="invite-role">Role</Label>
-									<Select
-										onValueChange={(value) => {
-											setInviteRole(value === "admin" ? "admin" : "member");
-										}}
-										value={inviteRole}
-									>
-										<SelectTrigger className="w-32" id="invite-role">
-											<SelectValue placeholder="Select role">
-												{INVITE_ROLE_LABELS[inviteRole]}
-											</SelectValue>
-										</SelectTrigger>
-										<SelectContent>
-											<SelectItem value="member">Member</SelectItem>
-											<SelectItem value="admin">Admin</SelectItem>
-										</SelectContent>
-									</Select>
-								</div>
-								<Button disabled={isInviting} type="submit">
-									{isInviting ? "Sending..." : "Send Invite"}
-								</Button>
-							</form>
-						</CardContent>
-					</Card>
-
-					<OrgInvitationsCard
-						invitations={activeOrg.invitations ?? []}
-						onRefresh={refetchActiveOrg}
-						organizationId={activeOrg.id}
-						organizationName={activeOrg.name}
-					/>
-
 					<OrgMembersCard
 						currentUserEmail={userEmail}
 						currentUserId={userId}
@@ -387,6 +441,31 @@ export default function OrgSwitcher({
 						organizationId={activeOrg.id}
 						organizationName={activeOrg.name}
 					/>
+
+					<OrgInviteSection
+						inviteEmail={inviteEmail}
+						inviteRole={inviteRole}
+						isInviting={isInviting}
+						onInviteEmailChange={setInviteEmail}
+						onInviteRoleChange={setInviteRole}
+						onSubmit={handleInvite}
+						onToggle={() => setShowInviteFlow((prev) => !prev)}
+						pendingCount={
+							(activeOrg.invitations ?? []).filter(
+								(inv) => inv.status === "pending"
+							).length
+						}
+						showInviteFlow={showInviteFlow}
+					/>
+
+					{showInviteFlow ? (
+						<OrgInvitationsCard
+							invitations={activeOrg.invitations ?? []}
+							onRefresh={refetchActiveOrg}
+							organizationId={activeOrg.id}
+							organizationName={activeOrg.name}
+						/>
+					) : null}
 				</>
 			) : null}
 		</div>
