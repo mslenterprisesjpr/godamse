@@ -385,6 +385,23 @@ export const getWarehouseStockSummary = async (
 	};
 };
 
+const buildIstTimestampRange = (
+	fromDate?: string,
+	toDate?: string
+): Record<string, Date> | null => {
+	if (!(fromDate || toDate)) {
+		return null;
+	}
+	const cond: Record<string, Date> = {};
+	if (fromDate) {
+		cond.$gte = new Date(`${fromDate}T00:00:00+05:30`);
+	}
+	if (toDate) {
+		cond.$lte = new Date(`${toDate}T23:59:59.999+05:30`);
+	}
+	return cond;
+};
+
 export const listStockBatches = async (
 	orgId: string,
 	query: ListStockBatchesQuery
@@ -398,6 +415,10 @@ export const listStockBatches = async (
 	}
 	if (query.onlyAvailable) {
 		filter.qtyRemaining = { $gt: 0 };
+	}
+	const purchasedRange = buildIstTimestampRange(query.fromDate, query.toDate);
+	if (purchasedRange) {
+		filter.purchasedAt = purchasedRange;
 	}
 
 	const sortOrder: Record<string, 1 | -1> = query.onlyAvailable
@@ -460,6 +481,10 @@ export const listStockLedgers = async (
 	}
 	if (query.type) {
 		filter.type = query.type;
+	}
+	const createdRange = buildIstTimestampRange(query.fromDate, query.toDate);
+	if (createdRange) {
+		filter.createdAt = createdRange;
 	}
 
 	const skip = (query.page - 1) * query.limit;

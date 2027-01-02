@@ -8,6 +8,7 @@ import { EmployeeBucket } from "@godamse/db/models/employee-bucket.model";
 import { EmployeeSettlement } from "@godamse/db/models/employee-settlement.model";
 import { Expense } from "@godamse/db/models/expense.model";
 import { PreOrder } from "@godamse/db/models/pre-order.model";
+import { Product } from "@godamse/db/models/product.model";
 import { Sale } from "@godamse/db/models/sale.model";
 import { StockBatch } from "@godamse/db/models/stock-batch.model";
 import { Warehouse } from "@godamse/db/models/warehouse.model";
@@ -254,6 +255,8 @@ export const getOrgDashboard = async (
 	};
 };
 
+const LOW_STOCK_THRESHOLD = 10;
+
 export const getWarehouseDashboard = async (
 	orgId: string,
 	warehouseId: string,
@@ -291,6 +294,8 @@ export const getWarehouseDashboard = async (
 		pendingSettlements,
 		pendingPreOrdersCount,
 		assignedPreOrdersCount,
+		activeProducts,
+		stockByProduct,
 	] = await Promise.all([
 		DailyEmployeeStats.aggregate<SalesStatsAgg>([
 			{ $match: statMatch },
@@ -369,7 +374,50 @@ export const getWarehouseDashboard = async (
 			.lean(),
 		PreOrder.countDocuments({ orgId, warehouseId, status: "PENDING" }),
 		PreOrder.countDocuments({ orgId, warehouseId, status: "ASSIGNED" }),
+		Product.find({ orgId, isActive: true })
+			.select({ _id: 1, name: 1, packUnit: 1, sku: 1 })
+			.lean(),
+		StockBatch.aggregate<{ _id: string; qtyRemaining: number }>([
+			{ $match: { orgId, warehouseId, qtyRemaining: { $gt: 0 } } },
+			{
+				$group: {
+					_id: "$productId",
+					qtyRemaining: { $sum: "$qtyRemaining" },
+				},
+			},
+		]),
 	]);
+
+	const qtyByProduct = new Map(
+		stockByProduct.map((row) => [row._id, row.qtyRemaining])
+	);
+	let lowStockCount = 0;
+	let outOfStockCount = 0;
+	const lowStockItems: Array<{
+		packUnit: string;
+		productId: string;
+		productName: string;
+		qtyRemaining: number;
+		sku: string;
+	}> = [];
+	for (const product of activeProducts) {
+		const qty = qtyByProduct.get(product._id) ?? 0;
+		if (qty === 0) {
+			outOfStockCount += 1;
+		} else if (qty <= LOW_STOCK_THRESHOLD) {
+			lowStockCount += 1;
+		}
+		if (qty <= LOW_STOCK_THRESHOLD) {
+			lowStockItems.push({
+				productId: product._id,
+				productName: product.name,
+				sku: product.sku,
+				packUnit: product.packUnit,
+				qtyRemaining: qty,
+			});
+		}
+	}
+	lowStockItems.sort((a, b) => a.qtyRemaining - b.qtyRemaining);
 
 	const sales = salesRow[0] ?? EMPTY_STATS;
 	const expensesPaise = expenseRow[0]?.amountPaise ?? 0;
@@ -428,9 +476,12 @@ export const getWarehouseDashboard = async (
 			marketUdharPaise: udharRow[0]?.marketUdharPaise ?? 0,
 			qtyDamaged: lossRow[0]?.qtyDamaged ?? 0,
 			qtyShort: lossRow[0]?.qtyShort ?? 0,
+			lowStockCount,
+			outOfStockCount,
 		},
 		openBucketsCount: openBuckets.length,
 		openBuckets: openBucketSummaries,
+		lowStockItems: lowStockItems.slice(0, 10),
 		pendingSettlements,
 	};
 };

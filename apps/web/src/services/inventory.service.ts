@@ -133,18 +133,22 @@ export type ListPurchasesParams = {
 };
 
 export type ListStockBatchesParams = {
+	fromDate?: string;
 	limit?: number;
 	onlyAvailable?: boolean;
 	page?: number;
 	productId?: string;
+	toDate?: string;
 	warehouseId?: string;
 };
 
 export type ListStockLedgersParams = {
 	batchId?: string;
+	fromDate?: string;
 	limit?: number;
 	page?: number;
 	productId?: string;
+	toDate?: string;
 	type?: StockLedgerType;
 	warehouseId?: string;
 };
@@ -191,6 +195,8 @@ export const inventoryService = {
 			{
 				warehouseId: params.warehouseId,
 				productId: params.productId,
+				fromDate: params.fromDate,
+				toDate: params.toDate,
 				onlyAvailable:
 					params.onlyAvailable === undefined
 						? undefined

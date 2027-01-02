@@ -136,6 +136,14 @@ export type WarehouseOpenBucketSummary = {
 	totalSold: number;
 };
 
+export type WarehouseLowStockItem = {
+	packUnit: string;
+	productId: string;
+	productName: string;
+	qtyRemaining: number;
+	sku: string;
+};
+
 export type WarehouseDashboardResponse = {
 	kpis: {
 		assignedPreOrdersCount?: number;
@@ -148,8 +156,10 @@ export type WarehouseDashboardResponse = {
 		expensesPaise: number;
 		grossProfitPaise: number;
 		igstPaise?: number;
+		lowStockCount?: number;
 		marketUdharPaise: number;
 		netProfitPaise: number;
+		outOfStockCount?: number;
 		pendingPreOrdersCount?: number;
 		preOrderBillCount?: number;
 		qtyDamaged: number;
@@ -162,6 +172,7 @@ export type WarehouseDashboardResponse = {
 		totalGstPaise?: number;
 		totalRevenuePaise: number;
 	};
+	lowStockItems?: WarehouseLowStockItem[];
 	openBuckets?: WarehouseOpenBucketSummary[];
 	openBucketsCount: number;
 	pendingSettlements: EmployeeSettlementRecord[];

@@ -32,6 +32,8 @@ import { ArrowLeftIcon, PlusIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
+import type { DateRangeValue } from "@/components/common/date-range-bar";
+import { DateRangeBar } from "@/components/common/date-range-bar";
 import { useAccess } from "@/hooks/use-access";
 import {
 	useStockBatches,
@@ -75,6 +77,7 @@ export default function WarehouseStockView({
 }: WarehouseStockViewProps) {
 	const [search, setSearch] = useState("");
 	const [includeOutOfStock, setIncludeOutOfStock] = useState(false);
+	const [dateRange, setDateRange] = useState<DateRangeValue>({});
 	const { data: accessData } = useAccess();
 	const isOwnerOrAdmin = accessData?.data.isOwnerOrAdmin ?? false;
 
@@ -88,10 +91,14 @@ export default function WarehouseStockView({
 	const { data: batchesData, isPending: isBatchesPending } = useStockBatches({
 		warehouseId,
 		onlyAvailable: true,
+		fromDate: dateRange.fromDate,
+		toDate: dateRange.toDate,
 		limit: 100,
 	});
 	const { data: ledgersData, isPending: isLedgersPending } = useStockLedgers({
 		warehouseId,
+		fromDate: dateRange.fromDate,
+		toDate: dateRange.toDate,
 		limit: 100,
 	});
 
@@ -260,7 +267,8 @@ export default function WarehouseStockView({
 					</Card>
 				</TabsContent>
 
-				<TabsContent className="pt-2" value="batches">
+				<TabsContent className="space-y-3 pt-2" value="batches">
+					<DateRangeBar onChange={setDateRange} value={dateRange} />
 					<Card>
 						<CardHeader>
 							<CardTitle className="text-base">
@@ -333,7 +341,8 @@ export default function WarehouseStockView({
 					</Card>
 				</TabsContent>
 
-				<TabsContent className="pt-2" value="ledgers">
+				<TabsContent className="space-y-3 pt-2" value="ledgers">
+					<DateRangeBar onChange={setDateRange} value={dateRange} />
 					<Card>
 						<CardHeader>
 							<CardTitle className="text-base">

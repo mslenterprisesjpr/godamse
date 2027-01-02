@@ -93,17 +93,22 @@ const RADIUS_OPTIONS = [3, 5, 7, 10, 25] as const;
 
 type ShopDistanceTableProps = {
 	emptyText: string;
+	onBookPreOrder: (shopId: string) => void;
 	shops: NearbyCustomerRecord[];
 };
 
-function ShopDistanceTable({ emptyText, shops }: ShopDistanceTableProps) {
+function ShopDistanceTable({
+	emptyText,
+	onBookPreOrder,
+	shops,
+}: ShopDistanceTableProps) {
 	return (
 		<Table>
 			<TableHeader>
 				<TableRow>
 					<TableHead>Shop</TableHead>
 					<TableHead>Distance</TableHead>
-					<TableHead className="text-right">Directions</TableHead>
+					<TableHead className="text-right">Actions</TableHead>
 				</TableRow>
 			</TableHeader>
 			<TableBody>
@@ -122,7 +127,16 @@ function ShopDistanceTable({ emptyText, shops }: ShopDistanceTableProps) {
 									{formatApproxDistance(shop.distanceKm)}
 								</Badge>
 							</TableCell>
-							<TableCell className="text-right">
+							<TableCell className="space-x-1 text-right">
+								<Button
+									onClick={() => onBookPreOrder(shop._id)}
+									size="sm"
+									type="button"
+									variant="outline"
+								>
+									<ShoppingBagIcon className="mr-1 size-3.5" />
+									Pre-Order
+								</Button>
 								{shop.directionsUrl ? (
 									<a
 										href={shop.directionsUrl}
@@ -134,9 +148,7 @@ function ShopDistanceTable({ emptyText, shops }: ShopDistanceTableProps) {
 											Go
 										</Button>
 									</a>
-								) : (
-									"—"
-								)}
+								) : null}
 							</TableCell>
 						</TableRow>
 					))
@@ -157,11 +169,17 @@ function ShopDistanceTable({ emptyText, shops }: ShopDistanceTableProps) {
 
 type AssignedZoneCardProps = {
 	isPending: boolean;
+	onBookPreOrder: (shopId: string) => void;
 	shops: NearbyCustomerRecord[];
 	zone: MyZoneInfo | null;
 };
 
-function AssignedZoneCard({ isPending, shops, zone }: AssignedZoneCardProps) {
+function AssignedZoneCard({
+	isPending,
+	onBookPreOrder,
+	shops,
+	zone,
+}: AssignedZoneCardProps) {
 	const [showMap, setShowMap] = useState(false);
 
 	let content = (
@@ -185,6 +203,7 @@ function AssignedZoneCard({ isPending, shops, zone }: AssignedZoneCardProps) {
 				) : null}
 				<ShopDistanceTable
 					emptyText={`No geolocated shops found inside your ${zone.radiusKm} km area yet.`}
+					onBookPreOrder={onBookPreOrder}
 					shops={shops}
 				/>
 			</div>
@@ -358,6 +377,16 @@ export default function EmployeeVisitsView() {
 
 	const { data: warehousesData } = useWarehouses({ limit: 50 });
 	const warehouses = warehousesData?.data ?? [];
+	const defaultWarehouseId =
+		accessData?.data.assignedWarehouses[0]?.warehouseId ??
+		warehouses[0]?._id ??
+		"";
+	const openPreOrderForShop = (customerId: string, warehouseId?: string) => {
+		setPreOrderTarget({
+			customerId,
+			warehouseId: warehouseId || defaultWarehouseId,
+		});
+	};
 	const { data: zoneData, isPending: isZonePending } = useMyZoneShops();
 	const { data: visitsData, isPending: isVisitsPending } = useShopVisits({
 		visitDate: todayKey,
@@ -482,6 +511,7 @@ export default function EmployeeVisitsView() {
 		nearbyContent = (
 			<ShopDistanceTable
 				emptyText={`No geolocated shops found within ${radiusKm} km.`}
+				onBookPreOrder={(shopId) => openPreOrderForShop(shopId)}
 				shops={nearbyShops}
 			/>
 		);
@@ -499,6 +529,7 @@ export default function EmployeeVisitsView() {
 
 			<AssignedZoneCard
 				isPending={isZonePending}
+				onBookPreOrder={(shopId) => openPreOrderForShop(shopId)}
 				shops={zoneData?.data.shops ?? []}
 				zone={zoneData?.data.zone ?? null}
 			/>

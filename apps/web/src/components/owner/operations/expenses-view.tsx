@@ -143,6 +143,9 @@ export default function ExpensesView({
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
 	const [includeInactive, setIncludeInactive] = useState(false);
 	const [dateRange, setDateRange] = useState<DateRangeValue>({});
+	const [filterWarehouseId, setFilterWarehouseId] = useState(
+		lockedWarehouseId ?? "__all__"
+	);
 	const [warehouseId, setWarehouseId] = useState(
 		lockedWarehouseId ?? "__org__"
 	);
@@ -157,8 +160,12 @@ export default function ExpensesView({
 		warehouses.map((wh) => [wh._id, `${wh.name} (${wh.code})`])
 	);
 
+	const effectiveFilterWarehouseId =
+		lockedWarehouseId ??
+		(filterWarehouseId === "__all__" ? undefined : filterWarehouseId);
+
 	const { data, isPending } = useExpenses({
-		warehouseId: lockedWarehouseId,
+		warehouseId: effectiveFilterWarehouseId,
 		fromDate: dateRange.fromDate,
 		toDate: dateRange.toDate,
 		includeInactive,
@@ -169,6 +176,16 @@ export default function ExpensesView({
 	const restoreMutation = useRestoreExpense();
 
 	const expenses = data?.data ?? [];
+	let activeTotalPaise = 0;
+	for (const item of expenses) {
+		if (item.isActive !== false) {
+			activeTotalPaise += item.amountPaise;
+		}
+	}
+	const filterWarehouseLabel =
+		filterWarehouseId === "__all__"
+			? "All Warehouses"
+			: (warehouseMap.get(filterWarehouseId) ?? "All Warehouses");
 	const selectedWarehouseLabel =
 		warehouseId === "__org__"
 			? "Org-wide Overhead"
@@ -238,17 +255,48 @@ export default function ExpensesView({
 
 			<Card>
 				<CardHeader>
-					<CardTitle className="text-base">Expense Ledger</CardTitle>
-					<CardDescription>
-						{data?.pagination.total ?? 0} total expense(s)
-					</CardDescription>
-					<div className="flex items-center gap-2 pt-2">
-						<Switch
-							checked={includeInactive}
-							id="exp-inactive"
-							onCheckedChange={setIncludeInactive}
-						/>
-						<Label htmlFor="exp-inactive">Show deleted</Label>
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<div>
+							<CardTitle className="text-base">Expense Ledger</CardTitle>
+							<CardDescription>
+								{data?.pagination.total ?? 0} total expense(s)
+							</CardDescription>
+						</div>
+						<Badge className="text-sm" variant="secondary">
+							Active Total: {formatPaiseToINR(activeTotalPaise)}
+						</Badge>
+					</div>
+					<div className="flex flex-wrap items-center gap-3 pt-2">
+						{lockedWarehouseId ? null : (
+							<Select
+								onValueChange={(value) =>
+									setFilterWarehouseId(value ?? "__all__")
+								}
+								value={filterWarehouseId}
+							>
+								<SelectTrigger className="w-56">
+									<SelectValue placeholder="All Warehouses">
+										{filterWarehouseLabel}
+									</SelectValue>
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="__all__">All Warehouses</SelectItem>
+									{warehouses.map((wh) => (
+										<SelectItem key={wh._id} value={wh._id}>
+											{wh.name} ({wh.code})
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						)}
+						<div className="flex items-center gap-2">
+							<Switch
+								checked={includeInactive}
+								id="exp-inactive"
+								onCheckedChange={setIncludeInactive}
+							/>
+							<Label htmlFor="exp-inactive">Show deleted</Label>
+						</div>
 					</div>
 				</CardHeader>
 				<CardContent>

@@ -38,6 +38,7 @@ import {
 import {
 	formatPackQuantity,
 	formatPaiseToINR,
+	getTodayDateKey,
 	rupeesToPaise,
 } from "@godamse/utils";
 import {
@@ -223,6 +224,11 @@ function MarketUdharCard({
 			})
 		: rows;
 
+	let totalUdharPaise = 0;
+	for (const row of filtered) {
+		totalUdharPaise += row.balancePaise;
+	}
+
 	return (
 		<Card>
 			<CardHeader>
@@ -233,14 +239,19 @@ function MarketUdharCard({
 							Shops assigned to your route with pending udhar.
 						</CardDescription>
 					</div>
-					{showSearch ? (
-						<Input
-							className="w-56"
-							onChange={(e) => setSearch(e.target.value)}
-							placeholder="Search shop or phone..."
-							value={search}
-						/>
-					) : null}
+					<div className="flex flex-wrap items-center gap-2">
+						<Badge className="text-sm" variant="secondary">
+							Total: {formatPaiseToINR(totalUdharPaise)}
+						</Badge>
+						{showSearch ? (
+							<Input
+								className="w-56"
+								onChange={(e) => setSearch(e.target.value)}
+								placeholder="Search shop or phone..."
+								value={search}
+							/>
+						) : null}
+					</div>
 				</div>
 			</CardHeader>
 			<CardContent>
@@ -330,6 +341,12 @@ function MarketUdharCard({
 	);
 }
 
+const BILL_SOURCE_LABELS: Record<string, string> = {
+	__all__: "All Sources",
+	PRE_ORDER: "Pre-Order",
+	DIRECT: "Direct",
+};
+
 function RecentBillsCard({
 	bills,
 	showSearch,
@@ -338,14 +355,21 @@ function RecentBillsCard({
 	showSearch: boolean;
 }) {
 	const [search, setSearch] = useState("");
+	const [sourceFilter, setSourceFilter] = useState("__all__");
 	const normalized = search.trim().toLowerCase();
-	const filtered = normalized
-		? bills.filter(
-				(bill) =>
-					bill.billNo.toLowerCase().includes(normalized) ||
-					bill.customerShopName.toLowerCase().includes(normalized)
-			)
-		: bills;
+	const filtered = bills.filter((bill) => {
+		const billSource = bill.saleSource ?? "DIRECT";
+		if (sourceFilter !== "__all__" && billSource !== sourceFilter) {
+			return false;
+		}
+		if (!normalized) {
+			return true;
+		}
+		return (
+			bill.billNo.toLowerCase().includes(normalized) ||
+			bill.customerShopName.toLowerCase().includes(normalized)
+		);
+	});
 
 	return (
 		<Card>
@@ -358,12 +382,29 @@ function RecentBillsCard({
 						</CardDescription>
 					</div>
 					{showSearch ? (
-						<Input
-							className="w-56"
-							onChange={(e) => setSearch(e.target.value)}
-							placeholder="Search bill or shop..."
-							value={search}
-						/>
+						<div className="flex flex-wrap items-center gap-2">
+							<Select
+								onValueChange={(value) => setSourceFilter(value ?? "__all__")}
+								value={sourceFilter}
+							>
+								<SelectTrigger className="w-36">
+									<SelectValue placeholder="All Sources">
+										{BILL_SOURCE_LABELS[sourceFilter]}
+									</SelectValue>
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="__all__">All Sources</SelectItem>
+									<SelectItem value="PRE_ORDER">Pre-Order</SelectItem>
+									<SelectItem value="DIRECT">Direct</SelectItem>
+								</SelectContent>
+							</Select>
+							<Input
+								className="w-56"
+								onChange={(e) => setSearch(e.target.value)}
+								placeholder="Search bill or shop..."
+								value={search}
+							/>
+						</div>
 					) : null}
 				</div>
 			</CardHeader>
@@ -615,7 +656,11 @@ function EmployeeOverviewSection({
 export default function EmployeeDashboardView({
 	section = "overview",
 }: EmployeeDashboardViewProps) {
-	const { data, isError, isPending, error } = useEmployeeDashboard();
+	const todayKey = getTodayDateKey();
+	const [statDate, setStatDate] = useState(todayKey);
+	const { data, isError, isPending, error } = useEmployeeDashboard({
+		statDate,
+	});
 	const collectMutation = useCreateCollection();
 	const [collectTarget, setCollectTarget] = useState<UdharEntry | null>(null);
 	const [saleBucket, setSaleBucket] = useState<EmployeeBucketRecord | null>(
@@ -713,7 +758,19 @@ export default function EmployeeDashboardView({
 					</p>
 				</div>
 				{showOverview ? (
-					<div className="flex flex-wrap gap-2">
+					<div className="flex flex-wrap items-center gap-2">
+						<Input
+							aria-label="Dashboard date"
+							className="w-40"
+							max={todayKey}
+							onChange={(e) => {
+								if (e.target.value) {
+									setStatDate(e.target.value);
+								}
+							}}
+							type="date"
+							value={statDate}
+						/>
 						<Link href={"/employee/visits" as Route}>
 							<Button size="sm" type="button" variant="outline">
 								<MapPinIcon className="mr-1.5 size-4" />

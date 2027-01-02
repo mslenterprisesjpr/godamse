@@ -71,6 +71,8 @@ export const listWarehouseStockQuerySchema = z.object({
 export const listStockBatchesQuerySchema = z.object({
 	warehouseId: z.string().trim().optional(),
 	productId: z.string().trim().optional(),
+	fromDate: dateKeySchema.optional(),
+	toDate: dateKeySchema.optional(),
 	onlyAvailable: defaultTrueBooleanParamSchema,
 	page: z.coerce.number().int().positive().default(1),
 	limit: z.coerce.number().int().positive().max(100).default(50),
@@ -80,6 +82,8 @@ export const listStockLedgersQuerySchema = z.object({
 	warehouseId: z.string().trim().optional(),
 	productId: z.string().trim().optional(),
 	batchId: z.string().trim().optional(),
+	fromDate: dateKeySchema.optional(),
+	toDate: dateKeySchema.optional(),
 	type: z.enum(STOCK_LEDGER_TYPES).optional(),
 	page: z.coerce.number().int().positive().default(1),
 	limit: z.coerce.number().int().positive().max(100).default(50),

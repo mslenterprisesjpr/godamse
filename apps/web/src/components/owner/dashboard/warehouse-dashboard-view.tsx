@@ -47,6 +47,7 @@ export default function WarehouseDashboardView({
 
 	const {
 		kpis,
+		lowStockItems = [],
 		openBuckets = [],
 		openBucketsCount,
 		pendingSettlements,
@@ -56,6 +57,8 @@ export default function WarehouseDashboardView({
 	const directBills = kpis.directBillCount ?? 0;
 	const pendingPreOrders = kpis.pendingPreOrdersCount ?? 0;
 	const assignedPreOrders = kpis.assignedPreOrdersCount ?? 0;
+	const lowStockCount = kpis.lowStockCount ?? 0;
+	const outOfStockCount = kpis.outOfStockCount ?? 0;
 
 	return (
 		<div className="space-y-6">
@@ -283,6 +286,42 @@ export default function WarehouseDashboardView({
 					</CardContent>
 				</Card>
 			</div>
+
+			{lowStockItems.length > 0 ? (
+				<Card>
+					<CardHeader className="flex flex-row items-center justify-between gap-2">
+						<div>
+							<CardTitle className="text-base">
+								Low / Out-of-Stock Alert ({lowStockCount + outOfStockCount})
+							</CardTitle>
+							<CardDescription>
+								{outOfStockCount} out of stock · {lowStockCount} low (≤ 10
+								packs)
+							</CardDescription>
+						</div>
+						<Link href={`/warehouse/${warehouseId}/stock` as Route}>
+							<Button size="sm" type="button" variant="outline">
+								View Stock
+							</Button>
+						</Link>
+					</CardHeader>
+					<CardContent>
+						<div className="flex flex-wrap gap-2">
+							{lowStockItems.map((item) => (
+								<Badge
+									key={item.productId}
+									variant={item.qtyRemaining === 0 ? "destructive" : "outline"}
+								>
+									{item.productName}:{" "}
+									{item.qtyRemaining === 0
+										? "Out of stock"
+										: `${item.qtyRemaining} ${item.packUnit} left`}
+								</Badge>
+							))}
+						</div>
+					</CardContent>
+				</Card>
+			) : null}
 		</div>
 	);
 }
