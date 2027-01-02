@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getOrgId, requireOrg } from "../lib/auth-middleware";
+import { getOrgId, getUserId, requireOrg } from "../lib/auth-middleware";
 import { factory } from "../lib/factory";
 import { resolveLatLngFromInput } from "../lib/location-link";
 import { apiCreated, apiPaginated, apiSuccess } from "../lib/response";
@@ -56,7 +56,7 @@ export const updateCustomerHandler = factory.defineHandler({
 	json: updateCustomerSchema,
 })(requireOrg, async (c, { param, json }) => {
 	const orgId = getOrgId(c);
-	const customer = await updateCustomer(orgId, param.id, json);
+	const customer = await updateCustomer(orgId, param.id, json, getUserId(c));
 	return apiSuccess(customer, "Customer updated");
 });
 
@@ -64,7 +64,7 @@ export const deleteCustomerHandler = factory.defineHandler({
 	param: idParamSchema,
 })(requireOrg, async (c, { param }) => {
 	const orgId = getOrgId(c);
-	const customer = await deactivateCustomer(orgId, param.id);
+	const customer = await deactivateCustomer(orgId, param.id, getUserId(c));
 	return apiSuccess(customer, "Customer deactivated");
 });
 
@@ -88,7 +88,12 @@ export const assignCustomerEmployeeHandler = factory.defineHandler({
 	json: assignCustomerEmployeeSchema,
 })(requireOrg, async (c, { param, json }) => {
 	const orgId = getOrgId(c);
-	const balance = await assignCustomerEmployee(orgId, param.id, json);
+	const balance = await assignCustomerEmployee(
+		orgId,
+		param.id,
+		json,
+		getUserId(c)
+	);
 	return apiSuccess(balance, "Customer route employee updated");
 });
 

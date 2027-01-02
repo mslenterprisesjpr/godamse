@@ -35,7 +35,8 @@ const assertCanManageWarehouse = (
 export const assignShopVisits = async (
 	orgId: string,
 	input: AssignShopVisitsInput,
-	scope: ActorScope
+	scope: ActorScope,
+	actorUserId?: string
 ) => {
 	assertCanManageWarehouse(scope, input.warehouseId);
 
@@ -94,10 +95,12 @@ export const assignShopVisits = async (
 		shopName: string;
 	}> = [];
 	const toCreate: Array<{
+		createdBy: string | null;
 		customerId: string;
 		employeeId: string;
 		orgId: string;
 		status: "PENDING";
+		updatedBy: string | null;
 		visitDate: string;
 		warehouseId: string;
 	}> = [];
@@ -117,6 +120,8 @@ export const assignShopVisits = async (
 				customerId,
 				visitDate: input.visitDate,
 				status: "PENDING",
+				createdBy: actorUserId ?? null,
+				updatedBy: actorUserId ?? null,
 			});
 			continue;
 		}
@@ -140,7 +145,13 @@ export const assignShopVisits = async (
 	if (toReassignIds.length > 0) {
 		await ShopVisit.updateMany(
 			{ _id: { $in: toReassignIds }, orgId },
-			{ $set: { employeeId: input.employeeId, warehouseId: input.warehouseId } }
+			{
+				$set: {
+					employeeId: input.employeeId,
+					warehouseId: input.warehouseId,
+					updatedBy: actorUserId ?? null,
+				},
+			}
 		);
 	}
 
@@ -298,7 +309,8 @@ export const updateShopVisitStatus = async (
 	orgId: string,
 	id: string,
 	input: UpdateShopVisitStatusInput,
-	scope: ActorScope
+	scope: ActorScope,
+	actorUserId?: string
 ) => {
 	const existing = await ShopVisit.findOne({ _id: id, orgId }).lean();
 	if (!existing) {
@@ -317,6 +329,9 @@ export const updateShopVisitStatus = async (
 		status: input.status,
 		visitedAt: input.status === "PENDING" ? null : new Date(),
 	};
+	if (actorUserId) {
+		setFields.updatedBy = actorUserId;
+	}
 	if (input.note !== undefined) {
 		setFields.note = input.note;
 	}

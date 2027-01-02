@@ -30,6 +30,7 @@ export const createExpense = async (
 		expenseDate: input.expenseDate ?? getTodayDateKey(),
 		note: input.note || null,
 		createdBy: actorUserId,
+		updatedBy: actorUserId,
 	});
 };
 

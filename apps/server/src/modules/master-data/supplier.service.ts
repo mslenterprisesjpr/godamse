@@ -43,17 +43,30 @@ export const getSupplierById = async (orgId: string, id: string) => {
 
 export const createSupplier = async (
 	orgId: string,
-	input: CreateSupplierInput
-) => await Supplier.create({ ...input, orgId });
+	input: CreateSupplierInput,
+	actorUserId?: string
+) =>
+	await Supplier.create({
+		...input,
+		orgId,
+		createdBy: actorUserId ?? null,
+		updatedBy: actorUserId ?? null,
+	});
 
 export const updateSupplier = async (
 	orgId: string,
 	id: string,
-	input: UpdateSupplierInput
+	input: UpdateSupplierInput,
+	actorUserId?: string
 ) => {
+	const setFields: Record<string, unknown> = { ...input };
+	if (actorUserId) {
+		setFields.updatedBy = actorUserId;
+	}
+
 	const supplier = await Supplier.findOneAndUpdate(
 		{ _id: id, orgId },
-		{ $set: input },
+		{ $set: setFields },
 		{ new: true, runValidators: true }
 	).lean();
 
@@ -64,5 +77,8 @@ export const updateSupplier = async (
 	return supplier;
 };
 
-export const deactivateSupplier = async (orgId: string, id: string) =>
-	await updateSupplier(orgId, id, { isActive: false });
+export const deactivateSupplier = async (
+	orgId: string,
+	id: string,
+	actorUserId?: string
+) => await updateSupplier(orgId, id, { isActive: false }, actorUserId);

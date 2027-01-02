@@ -14,6 +14,7 @@ const expenseSchema = new Schema(
 		expenseDate: { type: String, required: true },
 		note: { type: String, trim: true, default: null },
 		createdBy: { type: String, required: true },
+		updatedBy: { type: String, default: null },
 	},
 	{ collection: "expenses", timestamps: true }
 );

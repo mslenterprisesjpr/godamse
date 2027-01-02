@@ -355,6 +355,7 @@ const runDispatchBucketTx = async (
 				note: input.note || null,
 				clientRequestId: input.clientRequestId || null,
 				createdBy: actorUserId,
+				updatedBy: actorUserId,
 			},
 		],
 		{ session }

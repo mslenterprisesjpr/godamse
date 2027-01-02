@@ -290,7 +290,11 @@ const recordCreditSale = async (
 		},
 		{
 			$inc: { balancePaise: params.creditPaise },
-			$setOnInsert: { assignedEmployeeId: params.employeeId },
+			$set: { updatedBy: params.actorUserId },
+			$setOnInsert: {
+				assignedEmployeeId: params.employeeId,
+				createdBy: params.actorUserId,
+			},
 		},
 		{ upsert: true, new: true, session }
 	).lean();
@@ -415,7 +419,7 @@ const runCreateSaleTx = async (
 	}
 	await EmployeeBucket.updateOne(
 		{ _id: bucket._id, orgId, status: "OPEN" },
-		{ $inc: incFields },
+		{ $inc: incFields, $set: { updatedBy: actorUserId } },
 		{ session }
 	);
 

@@ -1,6 +1,7 @@
 import { generateId } from "@godamse/utils";
 import type { InferSchemaType } from "mongoose";
 import mongoose from "mongoose";
+import { auditUserFields } from "./audit.schema";
 import { geoPointSchema } from "./geo.schema";
 
 const { Schema, model } = mongoose;
@@ -18,6 +19,7 @@ const warehouseSchema = new Schema(
 		location: { type: geoPointSchema, default: undefined },
 		locationUpdatedAt: { type: Date },
 		isActive: { type: Boolean, required: true, default: true },
+		...auditUserFields,
 	},
 	{ collection: "warehouses", timestamps: true }
 );

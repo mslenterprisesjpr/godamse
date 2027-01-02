@@ -1,6 +1,7 @@
 import { generateId } from "@godamse/utils";
 import type { InferSchemaType } from "mongoose";
 import mongoose from "mongoose";
+import { auditUserFields } from "./audit.schema";
 
 const { Schema, model } = mongoose;
 
@@ -26,6 +27,7 @@ const employeeWarehouseSchema = new Schema(
 		isActive: { type: Boolean, required: true, default: true },
 		assignedAt: { type: Date, required: true, default: Date.now },
 		unassignedAt: { type: Date, default: null },
+		...auditUserFields,
 	},
 	{ collection: "employeeWarehouses", timestamps: true }
 );

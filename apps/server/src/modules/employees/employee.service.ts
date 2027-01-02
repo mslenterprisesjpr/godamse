@@ -394,6 +394,8 @@ export const createEmployee = async (
 						name: input.name,
 						phone: input.phone,
 						userId: linkedUserId,
+						createdBy: actorUserId ?? null,
+						updatedBy: actorUserId ?? null,
 					},
 				],
 				{ session }
@@ -418,6 +420,8 @@ export const createEmployee = async (
 							isActive: true,
 							assignedAt: new Date(),
 							unassignedAt: null,
+							createdBy: actorUserId ?? null,
+							updatedBy: actorUserId ?? null,
 						},
 					],
 					{ session }
@@ -479,7 +483,8 @@ export const createEmployee = async (
 export const updateEmployee = async (
 	orgId: string,
 	id: string,
-	input: UpdateEmployeeInput
+	input: UpdateEmployeeInput,
+	actorUserId?: string
 ) => {
 	if (input.userId) {
 		await assertOrgMember(orgId, input.userId);
@@ -488,6 +493,9 @@ export const updateEmployee = async (
 	const { assignedZone, ...rest } = input;
 	const update: Record<string, unknown> = {};
 	const setFields: Record<string, unknown> = { ...rest };
+	if (actorUserId) {
+		setFields.updatedBy = actorUserId;
+	}
 
 	if (assignedZone) {
 		setFields.assignedZone = {
@@ -516,13 +524,17 @@ export const updateEmployee = async (
 	return employee;
 };
 
-export const deactivateEmployee = async (orgId: string, id: string) =>
-	await updateEmployee(orgId, id, { isActive: false });
+export const deactivateEmployee = async (
+	orgId: string,
+	id: string,
+	actorUserId?: string
+) => await updateEmployee(orgId, id, { isActive: false }, actorUserId);
 
 export const assignEmployeeToWarehouse = async (
 	orgId: string,
 	employeeId: string,
-	input: AssignEmployeeWarehouseInput
+	input: AssignEmployeeWarehouseInput,
+	actorUserId?: string
 ) => {
 	const [employee, warehouse] = await Promise.all([
 		Employee.findOne({ _id: employeeId, orgId, isActive: true }).lean(),
@@ -551,7 +563,7 @@ export const assignEmployeeToWarehouse = async (
 	if (existing) {
 		return await EmployeeWarehouse.findOneAndUpdate(
 			{ _id: existing._id, orgId },
-			{ $set: { role: input.role } },
+			{ $set: { role: input.role, updatedBy: actorUserId ?? null } },
 			{ new: true }
 		).lean();
 	}
@@ -564,13 +576,16 @@ export const assignEmployeeToWarehouse = async (
 		isActive: true,
 		assignedAt: new Date(),
 		unassignedAt: null,
+		createdBy: actorUserId ?? null,
+		updatedBy: actorUserId ?? null,
 	});
 };
 
 export const transferEmployeeWarehouse = async (
 	orgId: string,
 	employeeId: string,
-	input: TransferEmployeeInput
+	input: TransferEmployeeInput,
+	actorUserId?: string
 ) => {
 	const session = await mongoose.startSession();
 	try {
@@ -627,7 +642,13 @@ export const transferEmployeeWarehouse = async (
 			const now = new Date();
 			await EmployeeWarehouse.updateOne(
 				{ _id: oldMapping._id, orgId, isActive: true },
-				{ $set: { isActive: false, unassignedAt: now } },
+				{
+					$set: {
+						isActive: false,
+						unassignedAt: now,
+						updatedBy: actorUserId ?? null,
+					},
+				},
 				{ session }
 			);
 
@@ -655,6 +676,8 @@ export const transferEmployeeWarehouse = async (
 						isActive: true,
 						assignedAt: now,
 						unassignedAt: null,
+						createdBy: actorUserId ?? null,
+						updatedBy: actorUserId ?? null,
 					},
 				],
 				{ session }

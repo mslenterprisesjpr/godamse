@@ -50,10 +50,16 @@ export const getWarehouseById = async (orgId: string, id: string) => {
 
 export const createWarehouse = async (
 	orgId: string,
-	input: CreateWarehouseInput
+	input: CreateWarehouseInput,
+	actorUserId?: string
 ) => {
 	const { location, ...rest } = input;
-	const doc: Record<string, unknown> = { ...rest, orgId };
+	const doc: Record<string, unknown> = {
+		...rest,
+		orgId,
+		createdBy: actorUserId ?? null,
+		updatedBy: actorUserId ?? null,
+	};
 	if (location) {
 		Object.assign(doc, buildWarehouseLocationSet(location));
 	}
@@ -63,11 +69,15 @@ export const createWarehouse = async (
 export const updateWarehouse = async (
 	orgId: string,
 	id: string,
-	input: UpdateWarehouseInput
+	input: UpdateWarehouseInput,
+	actorUserId?: string
 ) => {
 	const { location, ...rest } = input;
 	const update: Record<string, unknown> = {};
 	const setFields: Record<string, unknown> = { ...rest };
+	if (actorUserId) {
+		setFields.updatedBy = actorUserId;
+	}
 
 	if (location) {
 		Object.assign(setFields, buildWarehouseLocationSet(location));
@@ -92,5 +102,8 @@ export const updateWarehouse = async (
 	return warehouse;
 };
 
-export const deactivateWarehouse = async (orgId: string, id: string) =>
-	await updateWarehouse(orgId, id, { isActive: false });
+export const deactivateWarehouse = async (
+	orgId: string,
+	id: string,
+	actorUserId?: string
+) => await updateWarehouse(orgId, id, { isActive: false }, actorUserId);

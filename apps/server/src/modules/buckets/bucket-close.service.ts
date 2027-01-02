@@ -470,6 +470,7 @@ const upsertSettlementAfterClose = async (
 				expectedAmountPaise,
 				shortageAmountPaise: Math.max(0, expectedAmountPaise - totalSubmitted),
 				status: deriveSettlementStatus(expectedAmountPaise, totalSubmitted),
+				updatedBy: params.actorUserId,
 			},
 			$setOnInsert: {
 				cashSubmittedPaise: 0,
@@ -531,7 +532,7 @@ const runCloseBucketTx = async (
 	await EmployeeBucket.updateOne(
 		{ _id: bucket._id, orgId, status: "OPEN" },
 		{
-			$set: { status: "CLOSED", closedAt: new Date() },
+			$set: { status: "CLOSED", closedAt: new Date(), updatedBy: actorUserId },
 			...(Object.keys(incBucketFields).length > 0
 				? { $inc: incBucketFields }
 				: {}),

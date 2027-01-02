@@ -1,6 +1,7 @@
 import { generateId } from "@godamse/utils";
 import type { InferSchemaType } from "mongoose";
 import mongoose from "mongoose";
+import { auditUserFields } from "./audit.schema";
 import { geoPointSchema } from "./geo.schema";
 
 const { Schema, model } = mongoose;
@@ -24,6 +25,7 @@ const employeeSchema = new Schema(
 		userId: { type: String, default: null },
 		assignedZone: { type: assignedZoneSchema, default: undefined },
 		isActive: { type: Boolean, required: true, default: true },
+		...auditUserFields,
 	},
 	{ collection: "employees", timestamps: true }
 );

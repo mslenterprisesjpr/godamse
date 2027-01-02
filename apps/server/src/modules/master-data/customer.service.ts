@@ -109,7 +109,12 @@ export const createCustomer = async (
 	const { warehouseId, assignedEmployeeId, location, ...customerData } = input;
 	await assertUniqueCustomerPhone(orgId, customerData.phone);
 
-	const doc: Record<string, unknown> = { ...customerData, orgId };
+	const doc: Record<string, unknown> = {
+		...customerData,
+		orgId,
+		createdBy: actorUserId ?? null,
+		updatedBy: actorUserId ?? null,
+	};
 	if (location) {
 		Object.assign(doc, buildCustomerLocationFields(location));
 	}
@@ -138,8 +143,14 @@ export const createCustomer = async (
 		await CustomerBalance.findOneAndUpdate(
 			{ orgId, warehouseId, customerId: customer._id },
 			{
-				$set: { assignedEmployeeId: resolvedEmployeeId },
-				$setOnInsert: { balancePaise: 0 },
+				$set: {
+					assignedEmployeeId: resolvedEmployeeId,
+					updatedBy: actorUserId ?? null,
+				},
+				$setOnInsert: {
+					balancePaise: 0,
+					createdBy: actorUserId ?? null,
+				},
 			},
 			{ upsert: true, new: true }
 		);
@@ -151,7 +162,8 @@ export const createCustomer = async (
 export const updateCustomer = async (
 	orgId: string,
 	id: string,
-	input: UpdateCustomerInput
+	input: UpdateCustomerInput,
+	actorUserId?: string
 ) => {
 	if (input.phone !== undefined) {
 		await assertUniqueCustomerPhone(orgId, input.phone, id);
@@ -160,6 +172,9 @@ export const updateCustomer = async (
 	const { location, ...rest } = input;
 	const update: Record<string, unknown> = {};
 	const setFields: Record<string, unknown> = { ...rest };
+	if (actorUserId) {
+		setFields.updatedBy = actorUserId;
+	}
 
 	if (location) {
 		Object.assign(setFields, buildCustomerLocationFields(location));
@@ -188,8 +203,11 @@ export const updateCustomer = async (
 	return customer;
 };
 
-export const deactivateCustomer = async (orgId: string, id: string) =>
-	await updateCustomer(orgId, id, { isActive: false });
+export const deactivateCustomer = async (
+	orgId: string,
+	id: string,
+	actorUserId?: string
+) => await updateCustomer(orgId, id, { isActive: false }, actorUserId);
 
 type NearbyAggregateRow = {
 	_id: string;
@@ -338,7 +356,8 @@ export const listCustomerBalances = async (
 export const assignCustomerEmployee = async (
 	orgId: string,
 	customerId: string,
-	input: AssignCustomerEmployeeInput
+	input: AssignCustomerEmployeeInput,
+	actorUserId?: string
 ) => {
 	const [customer, warehouse] = await Promise.all([
 		Customer.findOne({ _id: customerId, orgId }).lean(),
@@ -356,8 +375,14 @@ export const assignCustomerEmployee = async (
 	return await CustomerBalance.findOneAndUpdate(
 		{ orgId, warehouseId: input.warehouseId, customerId },
 		{
-			$set: { assignedEmployeeId: input.assignedEmployeeId },
-			$setOnInsert: { balancePaise: 0 },
+			$set: {
+				assignedEmployeeId: input.assignedEmployeeId,
+				updatedBy: actorUserId ?? null,
+			},
+			$setOnInsert: {
+				balancePaise: 0,
+				createdBy: actorUserId ?? null,
+			},
 		},
 		{ upsert: true, new: true, runValidators: true }
 	).lean();

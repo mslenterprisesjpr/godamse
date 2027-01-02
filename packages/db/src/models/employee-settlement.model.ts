@@ -54,6 +54,7 @@ const employeeSettlementSchema = new Schema(
 		note: { type: String, trim: true, default: null },
 		settledAt: { type: Date, default: null },
 		createdBy: { type: String, required: true },
+		updatedBy: { type: String, default: null },
 	},
 	{ collection: "employeeSettlements", timestamps: true }
 );

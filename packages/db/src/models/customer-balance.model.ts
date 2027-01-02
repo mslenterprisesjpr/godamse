@@ -1,6 +1,7 @@
 import { generateId } from "@godamse/utils";
 import type { InferSchemaType } from "mongoose";
 import mongoose from "mongoose";
+import { auditUserFields } from "./audit.schema";
 
 const { Schema, model } = mongoose;
 
@@ -12,6 +13,7 @@ const customerBalanceSchema = new Schema(
 		customerId: { type: String, ref: "Customer", required: true },
 		balancePaise: { type: Number, required: true, default: 0 },
 		assignedEmployeeId: { type: String, ref: "Employee", default: null },
+		...auditUserFields,
 	},
 	{ collection: "customerBalances", timestamps: true }
 );

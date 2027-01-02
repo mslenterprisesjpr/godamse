@@ -161,6 +161,7 @@ const runCreatePurchaseTx = async (
 		qtyRemaining: item.qtyReceived,
 		unitCostPaise: item.unitCostPaise,
 		purchasedAt,
+		createdBy: actorUserId,
 	}));
 
 	const createdBatches = await StockBatch.insertMany(batchDocs, { session });

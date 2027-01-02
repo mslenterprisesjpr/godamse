@@ -1,6 +1,7 @@
 import { generateId } from "@godamse/utils";
 import type { InferSchemaType } from "mongoose";
 import mongoose from "mongoose";
+import { auditUserFields } from "./audit.schema";
 import { geoPointSchema } from "./geo.schema";
 
 const { Schema, model } = mongoose;
@@ -31,6 +32,7 @@ const shopVisitSchema = new Schema(
 		visitedAt: { type: Date, default: null },
 		visitedLocation: { type: geoPointSchema, default: undefined },
 		orderSaleId: { type: String, ref: "Sale", default: null },
+		...auditUserFields,
 	},
 	{ collection: "shopVisits", timestamps: true }
 );

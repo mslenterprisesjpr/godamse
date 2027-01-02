@@ -1,6 +1,7 @@
 import { generateId } from "@godamse/utils";
 import type { InferSchemaType } from "mongoose";
 import mongoose from "mongoose";
+import { auditUserFields } from "./audit.schema";
 
 const { Schema, model } = mongoose;
 
@@ -13,6 +14,7 @@ const supplierSchema = new Schema(
 		gstin: { type: String, trim: true, uppercase: true },
 		address: { type: String, trim: true },
 		isActive: { type: Boolean, required: true, default: true },
+		...auditUserFields,
 	},
 	{ collection: "suppliers", timestamps: true }
 );

@@ -38,6 +38,7 @@ const deriveSettlementStatus = (
 
 const applyCollectionToEmployeeStats = async (
 	params: {
+		actorUserId: string;
 		amountPaise: number;
 		employeeId: string;
 		orgId: string;
@@ -95,6 +96,7 @@ const applyCollectionToEmployeeStats = async (
 			$set: {
 				shortageAmountPaise: Math.max(0, nextExpected - submitted),
 				status: deriveSettlementStatus(nextExpected, submitted),
+				updatedBy: params.actorUserId,
 			},
 		},
 		{ session }
@@ -158,7 +160,10 @@ const runRecordCollectionTx = async (
 			customerId: input.customerId,
 			balancePaise: { $gte: input.amountPaise },
 		},
-		{ $inc: { balancePaise: -input.amountPaise } },
+		{
+			$inc: { balancePaise: -input.amountPaise },
+			$set: { updatedBy: actorUserId },
+		},
 		{ new: true, session }
 	).lean();
 
@@ -200,6 +205,7 @@ const runRecordCollectionTx = async (
 				employeeId: employee._id,
 				amountPaise: input.amountPaise,
 				paymentMode: input.paymentMode,
+				actorUserId,
 			},
 			session
 		);
@@ -372,6 +378,7 @@ export const reconcileSettlement = async (
 				expectedAmountPaise,
 				shortageAmountPaise: Math.max(0, expectedAmountPaise - submitted),
 				status: deriveSettlementStatus(expectedAmountPaise, submitted),
+				updatedBy: actorUserId,
 			},
 			$setOnInsert: {
 				qtyDispatched: 0,
@@ -393,7 +400,8 @@ export const reconcileSettlement = async (
 export const submitSettlement = async (
 	orgId: string,
 	id: string,
-	input: SubmitSettlementInput
+	input: SubmitSettlementInput,
+	actorUserId?: string
 ) => {
 	const settlement = await EmployeeSettlement.findOne({
 		_id: id,
@@ -427,6 +435,7 @@ export const submitSettlement = async (
 				utrNote: input.utrNote || settlement.utrNote,
 				note: input.note || settlement.note,
 				settledAt: status === "SETTLED" ? new Date() : settlement.settledAt,
+				updatedBy: actorUserId ?? null,
 			},
 		},
 		{ new: true }

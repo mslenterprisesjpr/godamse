@@ -1,6 +1,7 @@
 import { generateId } from "@godamse/utils";
 import type { InferSchemaType } from "mongoose";
 import mongoose from "mongoose";
+import { auditUserFields } from "./audit.schema";
 
 const { Schema, model } = mongoose;
 
@@ -18,6 +19,7 @@ const productSchema = new Schema(
 		sgstPercent: { type: Number, required: true, min: 0, max: 50, default: 0 },
 		igstPercent: { type: Number, required: true, min: 0, max: 100, default: 0 },
 		isActive: { type: Boolean, required: true, default: true },
+		...auditUserFields,
 	},
 	{ collection: "products", timestamps: true }
 );

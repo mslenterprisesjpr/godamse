@@ -50,6 +50,6 @@ export const submitSettlementHandler = factory.defineHandler({
 		throw new HTTPException(404, { message: "Settlement not found" });
 	}
 	await assertWarehouseAccess(orgId, userId, existing.warehouseId);
-	const settlement = await submitSettlement(orgId, param.id, json);
+	const settlement = await submitSettlement(orgId, param.id, json, userId);
 	return apiSuccess(settlement, "Settlement submission recorded");
 });

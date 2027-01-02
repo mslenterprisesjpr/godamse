@@ -127,6 +127,7 @@ const validateTransferParticipants = async (
 
 type TransferTargetBatchDoc = {
 	_id: string;
+	createdBy: string;
 	orgId: string;
 	productId: string;
 	purchasedAt: Date;
@@ -273,6 +274,7 @@ const runCreateTransferTx = async (
 				qtyRemaining: slice.qty,
 				unitCostPaise: slice.unitCostPaise,
 				purchasedAt: slice.purchasedAt,
+				createdBy: actorUserId,
 			});
 
 			ledgerDocs.push(
@@ -371,6 +373,7 @@ const runCreateTransferTx = async (
 				note: input.note || null,
 				clientRequestId: input.clientRequestId || null,
 				createdBy: actorUserId,
+				updatedBy: actorUserId,
 			},
 		],
 		{ session }
@@ -488,6 +491,7 @@ export const recordTransferPayment = async (
 						paymentMode: input.mode,
 						paymentNote: input.note || null,
 						settledAt: nextStatus === "PAID" ? now : null,
+						updatedBy: actorUserId,
 					},
 					$push: {
 						paymentHistory: {

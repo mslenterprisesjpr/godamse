@@ -26,6 +26,7 @@ const stockBatchSchema = new Schema(
 		qtyRemaining: { type: Number, required: true, min: 0 },
 		unitCostPaise: { type: Number, required: true, min: 0 },
 		purchasedAt: { type: Date, required: true, default: Date.now },
+		createdBy: { type: String, default: null },
 	},
 	{ collection: "stockBatches", timestamps: true }
 );

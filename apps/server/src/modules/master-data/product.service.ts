@@ -41,17 +41,32 @@ export const getProductById = async (orgId: string, id: string) => {
 	return product;
 };
 
-export const createProduct = async (orgId: string, input: CreateProductInput) =>
-	await Product.create({ ...input, orgId });
+export const createProduct = async (
+	orgId: string,
+	input: CreateProductInput,
+	actorUserId?: string
+) =>
+	await Product.create({
+		...input,
+		orgId,
+		createdBy: actorUserId ?? null,
+		updatedBy: actorUserId ?? null,
+	});
 
 export const updateProduct = async (
 	orgId: string,
 	id: string,
-	input: UpdateProductInput
+	input: UpdateProductInput,
+	actorUserId?: string
 ) => {
+	const setFields: Record<string, unknown> = { ...input };
+	if (actorUserId) {
+		setFields.updatedBy = actorUserId;
+	}
+
 	const product = await Product.findOneAndUpdate(
 		{ _id: id, orgId },
-		{ $set: input },
+		{ $set: setFields },
 		{ new: true, runValidators: true }
 	).lean();
 
@@ -62,5 +77,8 @@ export const updateProduct = async (
 	return product;
 };
 
-export const deactivateProduct = async (orgId: string, id: string) =>
-	await updateProduct(orgId, id, { isActive: false });
+export const deactivateProduct = async (
+	orgId: string,
+	id: string,
+	actorUserId?: string
+) => await updateProduct(orgId, id, { isActive: false }, actorUserId);

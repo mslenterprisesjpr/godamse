@@ -1,4 +1,9 @@
-import { getOrgId, requireOrg, requireOrgAdmin } from "../lib/auth-middleware";
+import {
+	getOrgId,
+	getUserId,
+	requireOrg,
+	requireOrgAdmin,
+} from "../lib/auth-middleware";
 import { factory } from "../lib/factory";
 import { apiCreated, apiPaginated, apiSuccess } from "../lib/response";
 import {
@@ -35,7 +40,7 @@ export const createProductHandler = factory.defineHandler({
 	json: createProductSchema,
 })(requireOrgAdmin, async (c, { json }) => {
 	const orgId = getOrgId(c);
-	const product = await createProduct(orgId, json);
+	const product = await createProduct(orgId, json, getUserId(c));
 	c.status(201);
 	return apiCreated(product, "Product created");
 });
@@ -45,7 +50,7 @@ export const updateProductHandler = factory.defineHandler({
 	json: updateProductSchema,
 })(requireOrgAdmin, async (c, { param, json }) => {
 	const orgId = getOrgId(c);
-	const product = await updateProduct(orgId, param.id, json);
+	const product = await updateProduct(orgId, param.id, json, getUserId(c));
 	return apiSuccess(product, "Product updated");
 });
 
@@ -53,6 +58,6 @@ export const deleteProductHandler = factory.defineHandler({
 	param: idParamSchema,
 })(requireOrgAdmin, async (c, { param }) => {
 	const orgId = getOrgId(c);
-	const product = await deactivateProduct(orgId, param.id);
+	const product = await deactivateProduct(orgId, param.id, getUserId(c));
 	return apiSuccess(product, "Product deactivated");
 });

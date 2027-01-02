@@ -60,7 +60,7 @@ export const updateEmployeeHandler = factory.defineHandler({
 	json: updateEmployeeSchema,
 })(requireOrgAdmin, async (c, { param, json }) => {
 	const orgId = getOrgId(c);
-	const employee = await updateEmployee(orgId, param.id, json);
+	const employee = await updateEmployee(orgId, param.id, json, getUserId(c));
 	return apiSuccess(employee, "Employee updated");
 });
 
@@ -68,7 +68,7 @@ export const deleteEmployeeHandler = factory.defineHandler({
 	param: employeeIdParamSchema,
 })(requireOrgAdmin, async (c, { param }) => {
 	const orgId = getOrgId(c);
-	const employee = await deactivateEmployee(orgId, param.id);
+	const employee = await deactivateEmployee(orgId, param.id, getUserId(c));
 	return apiSuccess(employee, "Employee deactivated");
 });
 
@@ -77,7 +77,12 @@ export const assignEmployeeWarehouseHandler = factory.defineHandler({
 	json: assignEmployeeWarehouseSchema,
 })(requireOrgAdmin, async (c, { param, json }) => {
 	const orgId = getOrgId(c);
-	const mapping = await assignEmployeeToWarehouse(orgId, param.id, json);
+	const mapping = await assignEmployeeToWarehouse(
+		orgId,
+		param.id,
+		json,
+		getUserId(c)
+	);
 	return apiSuccess(mapping, "Employee assigned to warehouse");
 });
 
@@ -86,7 +91,12 @@ export const transferEmployeeHandler = factory.defineHandler({
 	json: transferEmployeeSchema,
 })(requireOrgAdmin, async (c, { param, json }) => {
 	const orgId = getOrgId(c);
-	const mapping = await transferEmployeeWarehouse(orgId, param.id, json);
+	const mapping = await transferEmployeeWarehouse(
+		orgId,
+		param.id,
+		json,
+		getUserId(c)
+	);
 	return apiSuccess(mapping, "Employee transferred");
 });
 

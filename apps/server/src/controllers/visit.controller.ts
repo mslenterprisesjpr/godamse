@@ -21,8 +21,9 @@ export const assignShopVisitsHandler = factory.defineHandler({
 	json: assignShopVisitsSchema,
 })(requireOrg, async (c, { json }) => {
 	const orgId = getOrgId(c);
-	const scope = await getActorScope(orgId, getUserId(c));
-	const result = await assignShopVisits(orgId, json, scope);
+	const userId = getUserId(c);
+	const scope = await getActorScope(orgId, userId);
+	const result = await assignShopVisits(orgId, json, scope, userId);
 	c.status(201);
 	return apiCreated(result, "Daily beat visits updated");
 });
@@ -41,8 +42,15 @@ export const updateShopVisitStatusHandler = factory.defineHandler({
 	json: updateShopVisitStatusSchema,
 })(requireOrg, async (c, { param, json }) => {
 	const orgId = getOrgId(c);
-	const scope = await getActorScope(orgId, getUserId(c));
-	const updated = await updateShopVisitStatus(orgId, param.id, json, scope);
+	const userId = getUserId(c);
+	const scope = await getActorScope(orgId, userId);
+	const updated = await updateShopVisitStatus(
+		orgId,
+		param.id,
+		json,
+		scope,
+		userId
+	);
 	return apiSuccess(updated, "Visit status updated");
 });
 
