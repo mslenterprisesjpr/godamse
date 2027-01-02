@@ -83,6 +83,29 @@ export const getDisplayRoleLabel = (
 	return "Member";
 };
 
+const formatAssignedWarehouseSummary = (
+	assigned: UserAccessInfo["assignedWarehouses"]
+): string => {
+	if (assigned.length === 0) {
+		return "No warehouse assigned";
+	}
+	if (assigned.length === 1) {
+		const [first] = assigned;
+		return `${first.warehouseName} (${first.warehouseCode})`;
+	}
+	const codes = assigned.map((entry) => entry.warehouseCode).join(", ");
+	return `${codes} (${assigned.length} warehouses)`;
+};
+
+const getEmployeeViewSubtitle = (
+	access: UserAccessInfo | undefined
+): string => {
+	if (access?.isOwnerOrAdmin && access.assignedWarehouses.length === 0) {
+		return "Route billing & udhar";
+	}
+	return formatAssignedWarehouseSummary(access?.assignedWarehouses ?? []);
+};
+
 const buildViewOptions = (
 	access: UserAccessInfo | undefined,
 	warehouses: WarehouseSummary[]
@@ -120,7 +143,7 @@ const buildViewOptions = (
 			id: "employee",
 			view: "employee",
 			label: "Field Worker View",
-			subtitle: "Route billing & udhar",
+			subtitle: getEmployeeViewSubtitle(access),
 			href: "/employee",
 		});
 		return options;
@@ -145,7 +168,7 @@ const buildViewOptions = (
 			id: "employee",
 			view: "employee",
 			label: "Field Worker View",
-			subtitle: "Route billing & udhar",
+			subtitle: getEmployeeViewSubtitle(access),
 			href: "/employee",
 		});
 	}
@@ -228,6 +251,8 @@ const useWorkspaceViewMeta = (
 	return {
 		activeId,
 		activeOption,
+		assignedWarehouses: access?.assignedWarehouses ?? [],
+		isOwnerOrAdmin: access?.isOwnerOrAdmin ?? false,
 		isPending,
 		options,
 		roleLabel,
@@ -352,20 +377,38 @@ export function WorkspaceViewBadge({
 	currentView,
 	warehouseId,
 }: WorkspaceViewProps) {
-	const { activeOption, isPending, roleLabel } = useWorkspaceViewMeta(
-		currentView,
-		warehouseId
-	);
+	const {
+		activeOption,
+		assignedWarehouses,
+		isOwnerOrAdmin,
+		isPending,
+		roleLabel,
+	} = useWorkspaceViewMeta(currentView, warehouseId);
 
 	if (isPending) {
 		return <Skeleton className="ml-auto h-6 w-28 rounded-full" />;
 	}
+
+	const showAssignedWarehouseBadge =
+		currentView === "employee" &&
+		(assignedWarehouses.length > 0 || !isOwnerOrAdmin);
+	const assignedWarehouseLabel =
+		formatAssignedWarehouseSummary(assignedWarehouses);
 
 	return (
 		<div className="ml-auto flex items-center gap-2">
 			<span className="text-muted-foreground hidden text-xs sm:inline">
 				Role: <span className="text-foreground font-medium">{roleLabel}</span>
 			</span>
+			{showAssignedWarehouseBadge ? (
+				<Badge
+					className="hidden h-6 gap-1 px-2 md:inline-flex"
+					variant="outline"
+				>
+					<WarehouseIcon className="size-3" />
+					<span>{assignedWarehouseLabel}</span>
+				</Badge>
+			) : null}
 			<Badge
 				className="h-6 gap-1.5 px-2.5"
 				variant={getViewBadgeVariant(activeOption.view)}

@@ -50,12 +50,14 @@ import {
 	PhoneIcon,
 	ReceiptIcon,
 	ShoppingBagIcon,
+	WarehouseIcon,
 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { CreateSaleDialog } from "@/components/owner/sales/create-sale-dialog";
+import { useAccess } from "@/hooks/use-access";
 import {
 	useCreateCollection,
 	useEmployeeDashboard,
@@ -81,6 +83,13 @@ const SHORT_MODE_LABELS: Record<CollectionPaymentMode, string> = {
 	CASH: "Cash",
 	WORKER_UPI: "W-UPI",
 	WAREHOUSE_UPI: "WH-UPI",
+};
+
+const WAREHOUSE_ROLE_LABELS: Record<string, string> = {
+	MANAGER: "Manager",
+	SALESPERSON: "Sales Person",
+	DRIVER: "Driver",
+	WORKER: "Worker",
 };
 
 type UdharEntry = EmployeeDashboardResponse["marketUdhar"][number];
@@ -498,10 +507,12 @@ function ActiveBucketCard({
 	fullOpenBucket,
 	onNewSale,
 	openBucket,
+	warehouseLabel,
 }: {
 	fullOpenBucket: EmployeeBucketRecord | null;
 	onNewSale: (bucket: EmployeeBucketRecord) => void;
 	openBucket: EmployeeDashboardResponse["openBucket"];
+	warehouseLabel?: string;
 }) {
 	return (
 		<Card>
@@ -510,6 +521,7 @@ function ActiveBucketCard({
 					<CardTitle className="text-base">Active Bucket Stock</CardTitle>
 					{openBucket ? (
 						<CardDescription>
+							{warehouseLabel ? `${warehouseLabel} · ` : ""}
 							Dispatched on {openBucket.bucketDate}
 						</CardDescription>
 					) : null}
@@ -574,11 +586,13 @@ function ActiveBucketCard({
 }
 
 function EmployeeOverviewSection({
+	bucketWarehouseLabel,
 	dashboard,
 	fullOpenBucket,
 	onNewSale,
 	pendingSettlements,
 }: {
+	bucketWarehouseLabel?: string;
 	dashboard: EmployeeDashboardResponse;
 	fullOpenBucket: EmployeeBucketRecord | null;
 	onNewSale: (bucket: EmployeeBucketRecord) => void;
@@ -646,6 +660,7 @@ function EmployeeOverviewSection({
 				fullOpenBucket={fullOpenBucket}
 				onNewSale={onNewSale}
 				openBucket={dashboard.openBucket}
+				warehouseLabel={bucketWarehouseLabel}
 			/>
 
 			<PendingSettlementsCard rows={pendingSettlements} />
@@ -653,11 +668,55 @@ function EmployeeOverviewSection({
 	);
 }
 
+function AssignedWarehouseBadges({
+	assignedWarehouses,
+}: {
+	assignedWarehouses: Array<{
+		role: string;
+		warehouseCode: string;
+		warehouseId: string;
+		warehouseName: string;
+	}>;
+}) {
+	if (assignedWarehouses.length === 0) {
+		return null;
+	}
+	return (
+		<div className="mt-2 flex flex-wrap gap-1.5">
+			{assignedWarehouses.map((entry) => (
+				<Badge className="gap-1" key={entry.warehouseId} variant="outline">
+					<WarehouseIcon className="size-3" />
+					<span>
+						{entry.warehouseName} ({entry.warehouseCode}) ·{" "}
+						{WAREHOUSE_ROLE_LABELS[entry.role] ?? entry.role}
+					</span>
+				</Badge>
+			))}
+		</div>
+	);
+}
+
+const getBucketWarehouseLabel = (
+	assignedWarehouses: Array<{
+		warehouseCode: string;
+		warehouseId: string;
+		warehouseName: string;
+	}>,
+	warehouseId: string | undefined
+): string | undefined => {
+	const match = assignedWarehouses.find(
+		(entry) => entry.warehouseId === warehouseId
+	);
+	return match ? `${match.warehouseName} (${match.warehouseCode})` : undefined;
+};
+
 export default function EmployeeDashboardView({
 	section = "overview",
 }: EmployeeDashboardViewProps) {
 	const todayKey = getTodayDateKey();
 	const [statDate, setStatDate] = useState(todayKey);
+	const { data: accessData } = useAccess();
+	const assignedWarehouses = accessData?.data.assignedWarehouses ?? [];
 	const { data, isError, isPending, error } = useEmployeeDashboard({
 		statDate,
 	});
@@ -744,6 +803,10 @@ export default function EmployeeDashboardView({
 	const pendingPreOrdersCount = dashboard.pendingPreOrdersCount ?? 0;
 	const preOrdersBadge =
 		pendingPreOrdersCount > 0 ? ` (${pendingPreOrdersCount})` : "";
+	const bucketWarehouseLabel = getBucketWarehouseLabel(
+		assignedWarehouses,
+		dashboard.openBucket?.warehouseId
+	);
 
 	return (
 		<div className="w-full space-y-6">
@@ -756,6 +819,7 @@ export default function EmployeeDashboardView({
 						Today&apos;s bucket, collections, and market udhar (
 						{dashboard.statDate}).
 					</p>
+					<AssignedWarehouseBadges assignedWarehouses={assignedWarehouses} />
 				</div>
 				{showOverview ? (
 					<div className="flex flex-wrap items-center gap-2">
@@ -789,6 +853,7 @@ export default function EmployeeDashboardView({
 
 			{showOverview ? (
 				<EmployeeOverviewSection
+					bucketWarehouseLabel={bucketWarehouseLabel}
 					dashboard={dashboard}
 					fullOpenBucket={fullOpenBucket}
 					onNewSale={setSaleBucket}
