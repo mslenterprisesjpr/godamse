@@ -31,16 +31,20 @@ import {
 	TabsList,
 	TabsTrigger,
 } from "@godamse/ui/components/tabs";
-import { ArrowLeftIcon, HistoryIcon } from "lucide-react";
+import { ArrowLeftIcon, HistoryIcon, MapPinIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
+import { EmployeeZoneDialog } from "@/components/owner/employees/employee-zone-dialog";
 import {
 	useEmployeeWarehouseHistory,
 	useWarehouseStaff,
 } from "@/hooks/use-employees";
 import { useWarehouses } from "@/hooks/use-warehouses";
-import type { WarehouseStaffRecord } from "@/services/employee.service";
+import type {
+	EmployeeRecord,
+	WarehouseStaffRecord,
+} from "@/services/employee.service";
 
 type WarehouseStaffViewProps = {
 	warehouseId: string;
@@ -70,6 +74,7 @@ export default function WarehouseStaffView({
 }: WarehouseStaffViewProps) {
 	const [selectedStaff, setSelectedStaff] =
 		useState<WarehouseStaffRecord | null>(null);
+	const [zoneTarget, setZoneTarget] = useState<EmployeeRecord | null>(null);
 
 	const { data: warehousesData } = useWarehouses({
 		includeInactive: true,
@@ -122,12 +127,21 @@ export default function WarehouseStaffView({
 						rows.map((row) => (
 							<TableRow key={row._id}>
 								<TableCell className="font-medium">
-									{row.employee?.name ?? row.employeeId}
-									{row.isActive ? null : (
-										<Badge className="ml-2" variant="secondary">
-											Transferred
+									<div>
+										{row.employee?.name ?? row.employeeId}
+										{row.isActive ? null : (
+											<Badge className="ml-2" variant="secondary">
+												Transferred
+											</Badge>
+										)}
+									</div>
+									{row.employee?.assignedZone ? (
+										<Badge className="mt-1 text-[10px]" variant="outline">
+											<MapPinIcon className="mr-1 size-2.5" />
+											{row.employee.assignedZone.label || "Zone"} ·{" "}
+											{row.employee.assignedZone.radiusKm} km
 										</Badge>
-									)}
+									) : null}
 								</TableCell>
 								<TableCell>
 									<Badge variant="outline">
@@ -138,7 +152,18 @@ export default function WarehouseStaffView({
 								{showUnassigned ? (
 									<TableCell>{formatDate(row.unassignedAt)}</TableCell>
 								) : null}
-								<TableCell className="text-right">
+								<TableCell className="space-x-1 text-right">
+									{row.isActive && row.employee ? (
+										<Button
+											onClick={() => setZoneTarget(row.employee)}
+											size="sm"
+											type="button"
+											variant="outline"
+										>
+											<MapPinIcon className="mr-1.5 size-3.5" />
+											Area Zone
+										</Button>
+									) : null}
 									<Button
 										onClick={() => setSelectedStaff(row)}
 										size="sm"
@@ -322,6 +347,11 @@ export default function WarehouseStaffView({
 					</div>
 				</SheetContent>
 			</Sheet>
+
+			<EmployeeZoneDialog
+				employee={zoneTarget}
+				onClose={() => setZoneTarget(null)}
+			/>
 		</div>
 	);
 }

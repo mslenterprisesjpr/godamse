@@ -1,8 +1,19 @@
 import { generateId } from "@godamse/utils";
 import type { InferSchemaType } from "mongoose";
 import mongoose from "mongoose";
+import { geoPointSchema } from "./geo.schema";
 
 const { Schema, model } = mongoose;
+
+const assignedZoneSchema = new Schema(
+	{
+		label: { type: String, trim: true },
+		center: { type: geoPointSchema, required: true },
+		radiusKm: { type: Number, required: true, min: 0.5, max: 100, default: 7 },
+		updatedAt: { type: Date, required: true, default: Date.now },
+	},
+	{ _id: false }
+);
 
 const employeeSchema = new Schema(
 	{
@@ -11,6 +22,7 @@ const employeeSchema = new Schema(
 		name: { type: String, required: true, trim: true },
 		phone: { type: String, trim: true },
 		userId: { type: String, default: null },
+		assignedZone: { type: assignedZoneSchema, default: undefined },
 		isActive: { type: Boolean, required: true, default: true },
 	},
 	{ collection: "employees", timestamps: true }

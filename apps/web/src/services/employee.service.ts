@@ -1,6 +1,21 @@
+import type { GeoPoint } from "@godamse/utils";
 import type { ApiPaginated, ApiSuccess } from "@/lib/api";
 import { apiClient } from "@/lib/api";
 import type { ListMasterParams } from "./warehouse.service";
+
+export type AssignedZone = {
+	center: GeoPoint;
+	label?: string | null;
+	radiusKm: number;
+	updatedAt: string;
+};
+
+export type AssignedZoneInput = {
+	label?: string;
+	lat: number;
+	lng: number;
+	radiusKm: number;
+};
 
 export type WarehouseRole = "MANAGER" | "SALESPERSON" | "DRIVER" | "WORKER";
 export type StaffTab = "active" | "all" | "past";
@@ -29,6 +44,7 @@ export type ActiveWarehouseAssignment = {
 export type EmployeeRecord = {
 	_id: string;
 	activeWarehouses?: ActiveWarehouseAssignment[];
+	assignedZone?: AssignedZone | null;
 	createdAt: string;
 	isActive: boolean;
 	name: string;
@@ -87,6 +103,7 @@ export type CreatedEmployeeRecord = EmployeeRecord & {
 };
 
 export type UpdateEmployeePayload = {
+	assignedZone?: AssignedZoneInput | null;
 	isActive?: boolean;
 	name?: string;
 	phone?: string;

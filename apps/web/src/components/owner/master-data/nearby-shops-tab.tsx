@@ -9,6 +9,8 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@godamse/ui/components/card";
+import { Checkbox } from "@godamse/ui/components/checkbox";
+import { Input } from "@godamse/ui/components/input";
 import {
 	Select,
 	SelectContent,
@@ -29,15 +31,36 @@ import {
 	formatApproxDistance,
 	formatPaiseToINR,
 	fromGeoPoint,
+	getTodayDateKey,
 } from "@godamse/utils";
-import { CrosshairIcon, NavigationIcon, WarehouseIcon } from "lucide-react";
+import {
+	CrosshairIcon,
+	MapIcon,
+	NavigationIcon,
+	SendIcon,
+	WarehouseIcon,
+} from "lucide-react";
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useNearbyCustomers } from "@/hooks/use-customers";
+import { useAssignShopVisits } from "@/hooks/use-visits";
+import { ApiClientError } from "@/lib/api";
 import type { NearbyCustomerRecord } from "@/services/customer.service";
 import type { WarehouseRecord } from "@/services/warehouse.service";
 
-const RADIUS_OPTIONS = [1, 3, 5, 7, 10, 25] as const;
+const NearbyShopsMap = dynamic(
+	() =>
+		import("@/components/owner/master-data/nearby-shops-map").then(
+			(mod) => mod.NearbyShopsMap
+		),
+	{
+		ssr: false,
+		loading: () => <Skeleton className="h-80 w-full rounded-lg" />,
+	}
+);
+
+const RADIUS_OPTIONS = [1, 3, 5, 7, 10, 25, 50, 100] as const;
 
 type StaffMemberOption = {
 	employee?: { name: string } | null;
@@ -45,29 +68,25 @@ type StaffMemberOption = {
 };
 
 type NearbyShopRowProps = {
-	activeStaff: StaffMemberOption[];
-	activeWarehouseId: string;
-	onAssignEmployee: (
-		customerId: string,
-		assignedEmployeeId: string | null
-	) => Promise<void>;
+	isSelected: boolean;
+	onToggleSelect: (customerId: string) => void;
 	shop: NearbyCustomerRecord;
-	staffMap: Map<string, string>;
 };
 
 function NearbyShopRow({
-	activeStaff,
-	activeWarehouseId,
-	onAssignEmployee,
+	isSelected,
+	onToggleSelect,
 	shop,
-	staffMap,
 }: NearbyShopRowProps) {
-	const assignedLabel = shop.assignedEmployeeId
-		? (staffMap.get(shop.assignedEmployeeId) ?? "Unassigned")
-		: "Unassigned";
-
 	return (
 		<TableRow>
+			<TableCell>
+				<Checkbox
+					aria-label={`Select ${shop.shopName}`}
+					checked={isSelected}
+					onCheckedChange={() => onToggleSelect(shop._id)}
+				/>
+			</TableCell>
 			<TableCell>
 				<div className="font-medium">{shop.shopName}</div>
 				<div className="text-muted-foreground text-xs">
@@ -78,37 +97,6 @@ function NearbyShopRow({
 			<TableCell>{shop.phone || "—"}</TableCell>
 			<TableCell>
 				<Badge variant="outline">{formatApproxDistance(shop.distanceKm)}</Badge>
-			</TableCell>
-			<TableCell>
-				{activeWarehouseId ? (
-					<Select
-						onValueChange={(value) => {
-							onAssignEmployee(
-								shop._id,
-								!value || value === "__unassigned__" ? null : value
-							);
-						}}
-						value={shop.assignedEmployeeId ?? "__unassigned__"}
-					>
-						<SelectTrigger className="w-44">
-							<SelectValue placeholder="Unassigned">
-								{assignedLabel}
-							</SelectValue>
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="__unassigned__">Unassigned</SelectItem>
-							{activeStaff.map((staff) => (
-								<SelectItem key={staff.employeeId} value={staff.employeeId}>
-									{staff.employee?.name ?? staff.employeeId}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-				) : (
-					<span className="text-muted-foreground text-xs">
-						Select warehouse
-					</span>
-				)}
 			</TableCell>
 			<TableCell className="text-right font-medium">
 				{formatPaiseToINR(shop.balancePaise)}
@@ -133,13 +121,226 @@ function NearbyShopRow({
 	);
 }
 
+type AssignBeatBarProps = {
+	activeStaff: StaffMemberOption[];
+	beatDate: string;
+	beatEmployeeId: string;
+	beatEmployeeLabel: string;
+	isPending: boolean;
+	onAssign: () => Promise<void>;
+	onBeatDateChange: (value: string) => void;
+	onBeatEmployeeChange: (value: string) => void;
+	selectedCount: number;
+};
+
+function AssignBeatBar({
+	activeStaff,
+	beatDate,
+	beatEmployeeId,
+	beatEmployeeLabel,
+	isPending,
+	onAssign,
+	onBeatDateChange,
+	onBeatEmployeeChange,
+	selectedCount,
+}: AssignBeatBarProps) {
+	if (selectedCount === 0) {
+		return null;
+	}
+
+	return (
+		<div className="bg-muted/50 flex flex-wrap items-center gap-2 rounded-lg border p-3">
+			<Badge>{selectedCount} selected</Badge>
+			<Select
+				onValueChange={(value) => onBeatEmployeeChange(value ?? "")}
+				value={beatEmployeeId}
+			>
+				<SelectTrigger className="w-48">
+					<SelectValue placeholder="Assign to worker">
+						{beatEmployeeLabel}
+					</SelectValue>
+				</SelectTrigger>
+				<SelectContent>
+					{activeStaff.map((staff) => (
+						<SelectItem key={staff.employeeId} value={staff.employeeId}>
+							{staff.employee?.name ?? staff.employeeId}
+						</SelectItem>
+					))}
+				</SelectContent>
+			</Select>
+			<Input
+				className="w-40"
+				onChange={(e) => onBeatDateChange(e.target.value)}
+				type="date"
+				value={beatDate}
+			/>
+			<Button disabled={isPending} onClick={onAssign} size="sm" type="button">
+				<SendIcon className="mr-1.5 size-3.5" />
+				{isPending ? "Assigning..." : "Assign to Daily Beat"}
+			</Button>
+		</div>
+	);
+}
+
+type NearbyShopsTableProps = {
+	allSelected: boolean;
+	nearbyShops: NearbyCustomerRecord[];
+	onToggleAll: () => void;
+	onToggleSelect: (customerId: string) => void;
+	radiusKm: string;
+	selectedIds: string[];
+};
+
+function NearbyShopsTable({
+	allSelected,
+	nearbyShops,
+	onToggleAll,
+	onToggleSelect,
+	radiusKm,
+	selectedIds,
+}: NearbyShopsTableProps) {
+	return (
+		<Table>
+			<TableHeader>
+				<TableRow>
+					<TableHead className="w-10">
+						<Checkbox
+							aria-label="Select all nearby shops"
+							checked={allSelected}
+							onCheckedChange={onToggleAll}
+						/>
+					</TableHead>
+					<TableHead>Shop</TableHead>
+					<TableHead>Phone</TableHead>
+					<TableHead>Distance</TableHead>
+					<TableHead className="text-right">Udhar Due</TableHead>
+					<TableHead className="text-right">Directions</TableHead>
+				</TableRow>
+			</TableHeader>
+			<TableBody>
+				{nearbyShops.length > 0 ? (
+					nearbyShops.map((shop) => (
+						<NearbyShopRow
+							isSelected={selectedIds.includes(shop._id)}
+							key={shop._id}
+							onToggleSelect={onToggleSelect}
+							shop={shop}
+						/>
+					))
+				) : (
+					<TableRow>
+						<TableCell
+							className="text-muted-foreground py-8 text-center"
+							colSpan={6}
+						>
+							No geolocated shops found within {radiusKm} km. Save shop
+							locations first or increase the radius.
+						</TableCell>
+					</TableRow>
+				)}
+			</TableBody>
+		</Table>
+	);
+}
+
+const notifyBeatAssignment = (assignedCount: number, skippedCount: number) => {
+	if (skippedCount > 0) {
+		toast.warning(
+			`Assigned ${assignedCount} shop(s). Skipped ${skippedCount} already assigned today.`
+		);
+		return;
+	}
+	toast.success(`Assigned ${assignedCount} shop(s) to daily beat`);
+};
+
+type NearbyShopsResultsProps = {
+	activeStaff: StaffMemberOption[];
+	allSelected: boolean;
+	beatDate: string;
+	beatEmployeeId: string;
+	beatEmployeeLabel: string;
+	center: { label: string; lat: number; lng: number } | null;
+	isAssignPending: boolean;
+	isPending: boolean;
+	nearbyShops: NearbyCustomerRecord[];
+	onAssignBeat: () => Promise<void>;
+	onBeatDateChange: (value: string) => void;
+	onBeatEmployeeChange: (value: string) => void;
+	onToggleAll: () => void;
+	onToggleSelect: (customerId: string) => void;
+	radiusKm: string;
+	selectedIds: string[];
+	showMap: boolean;
+};
+
+function NearbyShopsResults({
+	activeStaff,
+	allSelected,
+	beatDate,
+	beatEmployeeId,
+	beatEmployeeLabel,
+	center,
+	isAssignPending,
+	isPending,
+	nearbyShops,
+	onAssignBeat,
+	onBeatDateChange,
+	onBeatEmployeeChange,
+	onToggleAll,
+	onToggleSelect,
+	radiusKm,
+	selectedIds,
+	showMap,
+}: NearbyShopsResultsProps) {
+	if (!center) {
+		return (
+			<p className="text-muted-foreground py-8 text-center text-sm">
+				Click <strong>Use My GPS</strong> or <strong>From Warehouse</strong> to
+				list shops within {radiusKm} km (nearest first).
+			</p>
+		);
+	}
+	if (isPending) {
+		return <Skeleton className="h-40 w-full" />;
+	}
+	return (
+		<div className="space-y-4">
+			{showMap ? (
+				<NearbyShopsMap
+					centerLat={center.lat}
+					centerLng={center.lng}
+					radiusKm={Number(radiusKm)}
+					shops={nearbyShops}
+				/>
+			) : null}
+
+			<AssignBeatBar
+				activeStaff={activeStaff}
+				beatDate={beatDate}
+				beatEmployeeId={beatEmployeeId}
+				beatEmployeeLabel={beatEmployeeLabel}
+				isPending={isAssignPending}
+				onAssign={onAssignBeat}
+				onBeatDateChange={onBeatDateChange}
+				onBeatEmployeeChange={onBeatEmployeeChange}
+				selectedCount={selectedIds.length}
+			/>
+
+			<NearbyShopsTable
+				allSelected={allSelected}
+				nearbyShops={nearbyShops}
+				onToggleAll={onToggleAll}
+				onToggleSelect={onToggleSelect}
+				radiusKm={radiusKm}
+				selectedIds={selectedIds}
+			/>
+		</div>
+	);
+}
+
 type NearbyShopsTabProps = {
 	activeStaff: StaffMemberOption[];
 	activeWarehouseId: string;
-	onAssignEmployee: (
-		customerId: string,
-		assignedEmployeeId: string | null
-	) => Promise<void>;
 	onWarehouseChange: (warehouseId: string) => void;
 	staffMap: Map<string, string>;
 	warehouses: WarehouseRecord[];
@@ -148,18 +349,24 @@ type NearbyShopsTabProps = {
 export function NearbyShopsTab({
 	activeStaff,
 	activeWarehouseId,
-	onAssignEmployee,
 	onWarehouseChange,
 	staffMap,
 	warehouses,
 }: NearbyShopsTabProps) {
 	const [radiusKm, setRadiusKm] = useState("7");
+	const [showMap, setShowMap] = useState(true);
 	const [center, setCenter] = useState<{
 		label: string;
 		lat: number;
 		lng: number;
+		source: "gps" | "warehouse";
 	} | null>(null);
 	const [isLocating, setIsLocating] = useState(false);
+	const [selectedIds, setSelectedIds] = useState<string[]>([]);
+	const [beatEmployeeId, setBeatEmployeeId] = useState("");
+	const [beatDate, setBeatDate] = useState(getTodayDateKey());
+
+	const assignVisitsMutation = useAssignShopVisits();
 
 	const selectedWarehouse = warehouses.find(
 		(wh) => wh._id === activeWarehouseId
@@ -168,6 +375,9 @@ export function NearbyShopsTab({
 	const warehouseLabel = selectedWarehouse
 		? `${selectedWarehouse.name} (${selectedWarehouse.code})`
 		: "Select warehouse";
+	const beatEmployeeLabel = beatEmployeeId
+		? (staffMap.get(beatEmployeeId) ?? "Select worker")
+		: "Select worker";
 
 	const { data, isPending, isFetching } = useNearbyCustomers(
 		center
@@ -181,6 +391,71 @@ export function NearbyShopsTab({
 			: null
 	);
 	const nearbyShops = data?.data ?? [];
+	const allSelected =
+		nearbyShops.length > 0 &&
+		nearbyShops.every((shop) => selectedIds.includes(shop._id));
+
+	const handleToggleSelect = (customerId: string) => {
+		setSelectedIds((prev) =>
+			prev.includes(customerId)
+				? prev.filter((id) => id !== customerId)
+				: [...prev, customerId]
+		);
+	};
+
+	const handleToggleAll = () => {
+		if (allSelected) {
+			setSelectedIds([]);
+			return;
+		}
+		setSelectedIds(nearbyShops.map((shop) => shop._id));
+	};
+
+	const handleAssignBeat = async () => {
+		if (!(activeWarehouseId && beatEmployeeId && selectedIds.length > 0)) {
+			toast.error("Select a warehouse, worker, and at least one shop.");
+			return;
+		}
+		try {
+			const res = await assignVisitsMutation.mutateAsync({
+				warehouseId: activeWarehouseId,
+				employeeId: beatEmployeeId,
+				visitDate: beatDate,
+				customerIds: selectedIds,
+			});
+			const { assignedCount, skipped } = res.data;
+			notifyBeatAssignment(assignedCount, skipped.length);
+			setSelectedIds([]);
+		} catch (error) {
+			toast.error(
+				error instanceof ApiClientError
+					? error.message
+					: "Could not assign daily beat"
+			);
+		}
+	};
+
+	const handleWarehouseSelect = (nextWarehouseId: string) => {
+		onWarehouseChange(nextWarehouseId);
+		setSelectedIds([]);
+		setBeatEmployeeId("");
+
+		if (center?.source !== "warehouse") {
+			return;
+		}
+		const nextWarehouse = warehouses.find((wh) => wh._id === nextWarehouseId);
+		const nextCoords = fromGeoPoint(nextWarehouse?.location);
+		if (nextWarehouse && nextCoords) {
+			setCenter({
+				label: `${nextWarehouse.name} (${nextWarehouse.code})`,
+				lat: nextCoords.lat,
+				lng: nextCoords.lng,
+				source: "warehouse",
+			});
+			return;
+		}
+		setCenter(null);
+	};
 
 	const handleUseMyGps = () => {
 		if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
@@ -194,7 +469,9 @@ export function NearbyShopsTab({
 					label: "Current GPS",
 					lat: Number(pos.coords.latitude.toFixed(6)),
 					lng: Number(pos.coords.longitude.toFixed(6)),
+					source: "gps",
 				});
+				setSelectedIds([]);
 				setIsLocating(false);
 			},
 			() => {
@@ -216,74 +493,26 @@ export function NearbyShopsTab({
 			label: `${selectedWarehouse.name} (${selectedWarehouse.code})`,
 			lat: warehouseCoords.lat,
 			lng: warehouseCoords.lng,
+			source: "warehouse",
 		});
+		setSelectedIds([]);
 	};
-
-	let content = (
-		<p className="text-muted-foreground py-8 text-center text-sm">
-			Click <strong>Use My GPS</strong> or <strong>From Warehouse</strong> to
-			list shops within {radiusKm} km (nearest first).
-		</p>
-	);
-
-	if (center && isPending) {
-		content = <Skeleton className="h-40 w-full" />;
-	} else if (center) {
-		content = (
-			<Table>
-				<TableHeader>
-					<TableRow>
-						<TableHead>Shop</TableHead>
-						<TableHead>Phone</TableHead>
-						<TableHead>Distance</TableHead>
-						<TableHead>Route Employee</TableHead>
-						<TableHead className="text-right">Udhar Due</TableHead>
-						<TableHead className="text-right">Directions</TableHead>
-					</TableRow>
-				</TableHeader>
-				<TableBody>
-					{nearbyShops.length > 0 ? (
-						nearbyShops.map((shop) => (
-							<NearbyShopRow
-								activeStaff={activeStaff}
-								activeWarehouseId={activeWarehouseId}
-								key={shop._id}
-								onAssignEmployee={onAssignEmployee}
-								shop={shop}
-								staffMap={staffMap}
-							/>
-						))
-					) : (
-						<TableRow>
-							<TableCell
-								className="text-muted-foreground py-8 text-center"
-								colSpan={6}
-							>
-								No geolocated shops found within {radiusKm} km. Save shop
-								locations first or increase the radius.
-							</TableCell>
-						</TableRow>
-					)}
-				</TableBody>
-			</Table>
-		);
-	}
 
 	return (
 		<Card>
 			<CardHeader>
 				<CardTitle className="text-base">
-					Nearby Shops (Radius Search)
+					Nearby Shops (Map &amp; Beat Planning)
 				</CardTitle>
 				<CardDescription>
-					Find shops inside a straight-line radius (MongoDB $geoNear) to plan
-					routes, avoid overlap, and assign workers.
+					Find shops inside any radius (MongoDB $geoNear), view them on map, and
+					lock selected shops to a worker&apos;s Daily Beat to avoid overlap.
 				</CardDescription>
 				<div className="flex flex-wrap items-center gap-2 pt-2">
 					<Select
 						onValueChange={(value) => {
 							if (value) {
-								onWarehouseChange(value);
+								handleWarehouseSelect(value);
 							}
 						}}
 						value={activeWarehouseId}
@@ -339,6 +568,17 @@ export function NearbyShopsTab({
 						<WarehouseIcon className="mr-1.5 size-4" />
 						From Warehouse
 					</Button>
+					{center ? (
+						<Button
+							onClick={() => setShowMap((prev) => !prev)}
+							size="sm"
+							type="button"
+							variant={showMap ? "default" : "outline"}
+						>
+							<MapIcon className="mr-1.5 size-4" />
+							{showMap ? "Hide Map" : "Show Map"}
+						</Button>
+					) : null}
 				</div>
 				{center ? (
 					<div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
@@ -350,7 +590,27 @@ export function NearbyShopsTab({
 					</div>
 				) : null}
 			</CardHeader>
-			<CardContent>{content}</CardContent>
+			<CardContent>
+				<NearbyShopsResults
+					activeStaff={activeStaff}
+					allSelected={allSelected}
+					beatDate={beatDate}
+					beatEmployeeId={beatEmployeeId}
+					beatEmployeeLabel={beatEmployeeLabel}
+					center={center}
+					isAssignPending={assignVisitsMutation.isPending}
+					isPending={isPending}
+					nearbyShops={nearbyShops}
+					onAssignBeat={handleAssignBeat}
+					onBeatDateChange={setBeatDate}
+					onBeatEmployeeChange={setBeatEmployeeId}
+					onToggleAll={handleToggleAll}
+					onToggleSelect={handleToggleSelect}
+					radiusKm={radiusKm}
+					selectedIds={selectedIds}
+					showMap={showMap}
+				/>
+			</CardContent>
 		</Card>
 	);
 }

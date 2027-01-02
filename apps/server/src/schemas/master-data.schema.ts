@@ -35,6 +35,10 @@ export const listMasterQuerySchema = z.object({
 		.enum(["true", "false"])
 		.transform((val) => val === "true")
 		.optional(),
+	hasLocation: z
+		.enum(["true", "false"])
+		.transform((val) => val === "true")
+		.optional(),
 	page: z.coerce.number().int().positive().default(1),
 	limit: z.coerce
 		.number()

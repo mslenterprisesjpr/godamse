@@ -3,7 +3,7 @@ import { mongoose } from "@godamse/db";
 import { Employee } from "@godamse/db/models/employee.model";
 import { EmployeeWarehouse } from "@godamse/db/models/employee-warehouse.model";
 import { Warehouse } from "@godamse/db/models/warehouse.model";
-import { generateId } from "@godamse/utils";
+import { generateId, toGeoPoint } from "@godamse/utils";
 import { hashPassword } from "better-auth/crypto";
 import { HTTPException } from "hono/http-exception";
 import { ENV } from "../../env.server";
@@ -485,11 +485,29 @@ export const updateEmployee = async (
 		await assertOrgMember(orgId, input.userId);
 	}
 
-	const employee = await Employee.findOneAndUpdate(
-		{ _id: id, orgId },
-		{ $set: input },
-		{ new: true, runValidators: true }
-	).lean();
+	const { assignedZone, ...rest } = input;
+	const update: Record<string, unknown> = {};
+	const setFields: Record<string, unknown> = { ...rest };
+
+	if (assignedZone) {
+		setFields.assignedZone = {
+			label: assignedZone.label || undefined,
+			center: toGeoPoint(assignedZone.lat, assignedZone.lng),
+			radiusKm: assignedZone.radiusKm,
+			updatedAt: new Date(),
+		};
+	} else if (assignedZone === null) {
+		update.$unset = { assignedZone: "" };
+	}
+
+	if (Object.keys(setFields).length > 0) {
+		update.$set = setFields;
+	}
+
+	const employee = await Employee.findOneAndUpdate({ _id: id, orgId }, update, {
+		new: true,
+		runValidators: true,
+	}).lean();
 
 	if (!employee) {
 		throw new HTTPException(404, { message: "Employee not found" });

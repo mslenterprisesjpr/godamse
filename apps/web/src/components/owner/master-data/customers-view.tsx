@@ -66,6 +66,7 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 import { LocationCaptureField } from "@/components/common/location-capture-field";
+import { DailyBeatsTab } from "@/components/owner/master-data/daily-beats-tab";
 import { NearbyShopsTab } from "@/components/owner/master-data/nearby-shops-tab";
 import { ToggleActiveButton } from "@/components/owner/toggle-active-button";
 import {
@@ -89,8 +90,6 @@ const EMPTY_FORM = {
 	phone: "",
 	gstin: "",
 	address: "",
-	warehouseId: "",
-	assignedEmployeeId: "",
 };
 
 type CustomerLedgerSheetProps = {
@@ -204,91 +203,6 @@ const getErrorMessage = (error: unknown): string =>
 	error instanceof ApiClientError ? error.message : "Something went wrong";
 
 type CustomerFormState = typeof EMPTY_FORM;
-
-type CustomerInitAssignmentFieldsProps = {
-	form: CustomerFormState;
-	formStaff: Array<{
-		employee?: { name: string } | null;
-		employeeId: string;
-	}>;
-	formStaffMap: Map<string, string>;
-	onChange: (next: CustomerFormState) => void;
-	warehouseMap: Map<string, string>;
-	warehouses: Array<{ _id: string; code: string; name: string }>;
-};
-
-function CustomerInitAssignmentFields({
-	form,
-	formStaff,
-	formStaffMap,
-	onChange,
-	warehouseMap,
-	warehouses,
-}: CustomerInitAssignmentFieldsProps) {
-	const initWarehouseLabel = form.warehouseId
-		? (warehouseMap.get(form.warehouseId) ?? "None")
-		: "None";
-	const initEmployeeLabel = form.assignedEmployeeId
-		? (formStaffMap.get(form.assignedEmployeeId) ?? "Unassigned")
-		: "Unassigned";
-
-	return (
-		<div className="grid gap-4 sm:grid-cols-2">
-			<div className="space-y-2">
-				<Label htmlFor="cust-init-wh">Initial Warehouse (optional)</Label>
-				<Select
-					onValueChange={(value) => {
-						onChange({
-							...form,
-							warehouseId: !value || value === "__none__" ? "" : value,
-							assignedEmployeeId: "",
-						});
-					}}
-					value={form.warehouseId || "__none__"}
-				>
-					<SelectTrigger className="w-full" id="cust-init-wh">
-						<SelectValue placeholder="None">{initWarehouseLabel}</SelectValue>
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="__none__">None</SelectItem>
-						{warehouses.map((wh) => (
-							<SelectItem key={wh._id} value={wh._id}>
-								{wh.name} ({wh.code})
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
-			</div>
-			<div className="space-y-2">
-				<Label htmlFor="cust-init-emp">Assigned Employee (optional)</Label>
-				<Select
-					disabled={!form.warehouseId}
-					onValueChange={(value) => {
-						onChange({
-							...form,
-							assignedEmployeeId: !value || value === "__none__" ? "" : value,
-						});
-					}}
-					value={form.assignedEmployeeId || "__none__"}
-				>
-					<SelectTrigger className="w-full" id="cust-init-emp">
-						<SelectValue placeholder="Unassigned">
-							{initEmployeeLabel}
-						</SelectValue>
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="__none__">Unassigned</SelectItem>
-						{formStaff.map((staff) => (
-							<SelectItem key={staff.employeeId} value={staff.employeeId}>
-								{staff.employee?.name ?? staff.employeeId}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
-			</div>
-		</div>
-	);
-}
 
 const buildCustomerBasePayload = (form: CustomerFormState) => ({
 	shopName: form.shopName.trim(),
@@ -408,9 +322,26 @@ function CustomerBalancesContent({
 	);
 }
 
+const GPS_FILTER_LABELS: Record<string, string> = {
+	__all__: "All GPS",
+	with_gps: "With GPS",
+	missing_gps: "Missing GPS",
+};
+
+const toHasLocationFilter = (value: string): boolean | undefined => {
+	if (value === "with_gps") {
+		return true;
+	}
+	if (value === "missing_gps") {
+		return false;
+	}
+	return undefined;
+};
+
 export default function CustomersView() {
 	const [search, setSearch] = useState("");
 	const [includeInactive, setIncludeInactive] = useState(true);
+	const [gpsFilter, setGpsFilter] = useState("__all__");
 	const [selectedWarehouseId, setSelectedWarehouseId] = useState("");
 	const [onlyDue, setOnlyDue] = useState(false);
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -420,9 +351,13 @@ export default function CustomersView() {
 	const [locationValue, setLocationValue] =
 		useState<LocationInputPayload | null>(null);
 
+	const hasLocationFilter = toHasLocationFilter(gpsFilter);
+	const gpsFilterLabel = GPS_FILTER_LABELS[gpsFilter] ?? "All GPS";
+
 	const { data, isPending } = useCustomers({
 		search: search.trim() || undefined,
 		includeInactive,
+		hasLocation: hasLocationFilter,
 		limit: 50,
 	});
 	const { data: warehousesData } = useWarehouses({ limit: 50 });
@@ -465,19 +400,6 @@ export default function CustomersView() {
 	const updateMutation = useUpdateCustomer();
 	const deactivateMutation = useDeactivateCustomer();
 
-	const { data: formStaffData } = useWarehouseStaff(
-		form.warehouseId,
-		"active",
-		isDialogOpen && !editing && Boolean(form.warehouseId)
-	);
-	const formStaff = formStaffData?.data ?? [];
-	const formStaffMap = new Map(
-		formStaff.map((staff) => [
-			staff.employeeId,
-			staff.employee?.name ?? staff.employeeId,
-		])
-	);
-
 	const openCreate = () => {
 		setEditing(null);
 		setForm(EMPTY_FORM);
@@ -504,8 +426,6 @@ export default function CustomersView() {
 			phone: record.phone ?? "",
 			gstin: record.gstin ?? "",
 			address: record.address ?? "",
-			warehouseId: "",
-			assignedEmployeeId: "",
 		});
 		setIsDialogOpen(true);
 	};
@@ -529,8 +449,6 @@ export default function CustomersView() {
 				await createMutation.mutateAsync({
 					...basePayload,
 					location: locationValue ?? undefined,
-					warehouseId: form.warehouseId || undefined,
-					assignedEmployeeId: form.assignedEmployeeId || undefined,
 				});
 				toast.success("Customer created");
 			}
@@ -597,6 +515,7 @@ export default function CustomersView() {
 					<TabsTrigger value="customers">Shops Directory</TabsTrigger>
 					<TabsTrigger value="balances">Warehouse Balances</TabsTrigger>
 					<TabsTrigger value="nearby">Nearby Shops</TabsTrigger>
+					<TabsTrigger value="beats">Daily Beats</TabsTrigger>
 				</TabsList>
 
 				<TabsContent className="pt-2" value="customers">
@@ -613,6 +532,21 @@ export default function CustomersView() {
 									placeholder="Search shop, owner, or phone..."
 									value={search}
 								/>
+								<Select
+									onValueChange={(value) => setGpsFilter(value ?? "__all__")}
+									value={gpsFilter}
+								>
+									<SelectTrigger className="w-40">
+										<SelectValue placeholder="All GPS">
+											{gpsFilterLabel}
+										</SelectValue>
+									</SelectTrigger>
+									<SelectContent>
+										<SelectItem value="__all__">All GPS</SelectItem>
+										<SelectItem value="with_gps">With GPS</SelectItem>
+										<SelectItem value="missing_gps">Missing GPS</SelectItem>
+									</SelectContent>
+								</Select>
 								<div className="flex items-center gap-2">
 									<Switch
 										checked={includeInactive}
@@ -648,7 +582,17 @@ export default function CustomersView() {
 													key={customer._id}
 												>
 													<TableCell className="font-medium">
-														{customer.shopName}
+														<div className="flex flex-wrap items-center gap-1.5">
+															<span>{customer.shopName}</span>
+															{fromGeoPoint(customer.location) ? null : (
+																<Badge
+																	className="text-[10px]"
+																	variant="outline"
+																>
+																	No GPS
+																</Badge>
+															)}
+														</div>
 													</TableCell>
 													<TableCell>{customer.name}</TableCell>
 													<TableCell>{customer.phone || "—"}</TableCell>
@@ -788,11 +732,14 @@ export default function CustomersView() {
 					<NearbyShopsTab
 						activeStaff={activeStaff}
 						activeWarehouseId={activeWarehouseId}
-						onAssignEmployee={handleAssignEmployee}
 						onWarehouseChange={setSelectedWarehouseId}
 						staffMap={staffMap}
 						warehouses={warehouses}
 					/>
+				</TabsContent>
+
+				<TabsContent className="pt-2" value="beats">
+					<DailyBeatsTab warehouses={warehouses} />
 				</TabsContent>
 			</Tabs>
 
@@ -867,16 +814,6 @@ export default function CustomersView() {
 							onChange={setLocationValue}
 							value={locationValue}
 						/>
-						{editing ? null : (
-							<CustomerInitAssignmentFields
-								form={form}
-								formStaff={formStaff}
-								formStaffMap={formStaffMap}
-								onChange={setForm}
-								warehouseMap={warehouseMap}
-								warehouses={warehouses}
-							/>
-						)}
 						<DialogFooter>
 							<Button
 								onClick={() => setIsDialogOpen(false)}

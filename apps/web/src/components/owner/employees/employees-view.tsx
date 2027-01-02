@@ -38,6 +38,7 @@ import {
 } from "@godamse/ui/components/table";
 import {
 	ArrowRightLeftIcon,
+	MapPinIcon,
 	PencilIcon,
 	PlusIcon,
 	UserPlusIcon,
@@ -50,6 +51,7 @@ import type {
 	MemberOption,
 } from "@/components/owner/employees/employee-login-fields";
 import { EmployeeLoginFields } from "@/components/owner/employees/employee-login-fields";
+import { EmployeeZoneDialog } from "@/components/owner/employees/employee-zone-dialog";
 import { ToggleActiveButton } from "@/components/owner/toggle-active-button";
 import { useAccess } from "@/hooks/use-access";
 import {
@@ -169,6 +171,7 @@ type EmployeeTableRowProps = {
 	memberMap: Map<string, MemberOption>;
 	onAssign: (employee: EmployeeRecord) => void;
 	onEdit: (employee: EmployeeRecord) => void;
+	onSetZone: (employee: EmployeeRecord) => void;
 	onToggleActive: (employee: EmployeeRecord) => void;
 	onTransfer: (employee: EmployeeRecord) => void;
 };
@@ -178,6 +181,7 @@ function EmployeeTableRow({
 	memberMap,
 	onAssign,
 	onEdit,
+	onSetZone,
 	onToggleActive,
 	onTransfer,
 }: EmployeeTableRowProps) {
@@ -188,7 +192,16 @@ function EmployeeTableRow({
 
 	return (
 		<TableRow className={employee.isActive ? undefined : "opacity-60"}>
-			<TableCell className="font-medium">{employee.name}</TableCell>
+			<TableCell className="font-medium">
+				<div>{employee.name}</div>
+				{employee.assignedZone ? (
+					<Badge className="mt-1 text-[10px]" variant="outline">
+						<MapPinIcon className="mr-1 size-2.5" />
+						{employee.assignedZone.label || "Zone"} ·{" "}
+						{employee.assignedZone.radiusKm} km
+					</Badge>
+				) : null}
+			</TableCell>
 			<TableCell>{employee.phone || "—"}</TableCell>
 			<TableCell>
 				{employee.userId ? (
@@ -218,6 +231,17 @@ function EmployeeTableRow({
 				</Badge>
 			</TableCell>
 			<TableCell className="space-x-1 text-right">
+				{employee.isActive ? (
+					<Button
+						onClick={() => onSetZone(employee)}
+						size="icon-sm"
+						title="Set area zone"
+						type="button"
+						variant="ghost"
+					>
+						<MapPinIcon className="size-4" />
+					</Button>
+				) : null}
 				{employee.isActive ? (
 					<Button
 						onClick={() => onAssign(employee)}
@@ -380,6 +404,7 @@ export default function EmployeesView() {
 	} | null>(null);
 
 	const [assignTarget, setAssignTarget] = useState<EmployeeRecord | null>(null);
+	const [zoneTarget, setZoneTarget] = useState<EmployeeRecord | null>(null);
 	const [assignWarehouseId, setAssignWarehouseId] = useState("");
 	const [assignRole, setAssignRole] = useState<WarehouseRole>("WORKER");
 
@@ -662,6 +687,7 @@ export default function EmployeesView() {
 											memberMap={memberMap}
 											onAssign={openAssign}
 											onEdit={openEdit}
+											onSetZone={setZoneTarget}
 											onToggleActive={handleToggleActive}
 											onTransfer={openTransfer}
 										/>
@@ -947,6 +973,10 @@ export default function EmployeesView() {
 				credentials={credentialsDialog?.credentials ?? null}
 				employeeName={credentialsDialog?.employeeName ?? ""}
 				onClose={() => setCredentialsDialog(null)}
+			/>
+			<EmployeeZoneDialog
+				employee={zoneTarget}
+				onClose={() => setZoneTarget(null)}
 			/>
 		</div>
 	);

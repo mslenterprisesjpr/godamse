@@ -106,8 +106,12 @@ export type CustomerLedgerResponse = {
 	whatsappUrl: string;
 };
 
+export type ListCustomersParams = ListMasterParams & {
+	hasLocation?: boolean;
+};
+
 export const customerService = {
-	list: (params: ListMasterParams = {}, signal?: AbortSignal) =>
+	list: (params: ListCustomersParams = {}, signal?: AbortSignal) =>
 		apiClient.get<ApiPaginated<CustomerRecord>>(
 			"/customers",
 			{
@@ -116,6 +120,10 @@ export const customerService = {
 					params.includeInactive === undefined
 						? undefined
 						: String(params.includeInactive),
+				hasLocation:
+					params.hasLocation === undefined
+						? undefined
+						: String(params.hasLocation),
 				page: params.page,
 				limit: params.limit,
 			},

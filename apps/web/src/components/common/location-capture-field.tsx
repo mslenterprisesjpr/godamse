@@ -12,14 +12,31 @@ import {
 	CrosshairIcon,
 	ExternalLinkIcon,
 	LinkIcon,
+	MapIcon,
 	MapPinIcon,
 	Trash2Icon,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useParseLocationLink } from "@/hooks/use-customers";
 import { ApiClientError } from "@/lib/api";
 import type { LocationInputPayload } from "@/services/warehouse.service";
+
+const LocationMapPicker = dynamic(
+	() =>
+		import("@/components/common/location-map-picker").then(
+			(mod) => mod.LocationMapPicker
+		),
+	{
+		ssr: false,
+		loading: () => (
+			<div className="text-muted-foreground flex h-56 items-center justify-center rounded-md border text-xs">
+				Loading map...
+			</div>
+		),
+	}
+);
 
 const GOOD_GPS_ACCURACY_METERS = 30;
 
@@ -51,6 +68,7 @@ export function LocationCaptureField({
 	value,
 }: LocationCaptureFieldProps) {
 	const [isCapturing, setIsCapturing] = useState(false);
+	const [showMap, setShowMap] = useState(false);
 	const [mapsLink, setMapsLink] = useState("");
 	const parseMutation = useParseLocationLink();
 
@@ -152,6 +170,15 @@ export function LocationCaptureField({
 						<CrosshairIcon className="mr-1.5 size-3.5" />
 						{isCapturing ? "Locating..." : "Use Current GPS"}
 					</Button>
+					<Button
+						onClick={() => setShowMap((prev) => !prev)}
+						size="sm"
+						type="button"
+						variant={showMap ? "default" : "outline"}
+					>
+						<MapIcon className="mr-1.5 size-3.5" />
+						{showMap ? "Hide Map" : "Pin on Map"}
+					</Button>
 					{value ? (
 						<Button
 							aria-label="Clear location"
@@ -212,10 +239,31 @@ export function LocationCaptureField({
 				</div>
 			) : (
 				<p className="text-muted-foreground text-xs">
-					Save GPS or paste a WhatsApp Maps link to enable 7 km nearby search
-					and free Directions.
+					Save GPS, drop a map pin, or paste a WhatsApp Maps link to enable
+					radius search and free Directions.
 				</p>
 			)}
+
+			{showMap ? (
+				<div className="space-y-1 pt-1">
+					<LocationMapPicker
+						heightClassName={compact ? "h-44" : "h-56"}
+						lat={value?.lat}
+						lng={value?.lng}
+						onPick={(lat, lng) =>
+							onChange({
+								lat,
+								lng,
+								source: "MAP_PIN",
+							})
+						}
+					/>
+					<p className="text-muted-foreground text-[11px]">
+						Click anywhere on the map or drag the red pin to set the exact shop
+						location.
+					</p>
+				</div>
+			) : null}
 		</div>
 	);
 }

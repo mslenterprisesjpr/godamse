@@ -25,6 +25,7 @@ import { saleRoutes } from "./routes/sale.route";
 import { settlementRoutes } from "./routes/settlement.route";
 import { supplierRoutes } from "./routes/supplier.route";
 import { transferRoutes } from "./routes/transfer.route";
+import { visitRoutes } from "./routes/visit.route";
 import { warehouseRoutes } from "./routes/warehouse.route";
 import { auth } from "./services";
 
@@ -78,6 +79,7 @@ const v1Routes = new Hono<AppEnv>()
 	.route("/collections", collectionRoutes)
 	.route("/settlements", settlementRoutes)
 	.route("/expenses", expenseRoutes)
+	.route("/visits", visitRoutes)
 	.route("/dashboards", dashboardRoutes);
 
 const routes = app.route("/api/v1", v1Routes);

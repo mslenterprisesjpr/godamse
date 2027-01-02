@@ -11,6 +11,7 @@ import {
 	ArrowLeftIcon,
 	IndianRupeeIcon,
 	LayoutDashboardIcon,
+	MapPinIcon,
 	ReceiptIcon,
 	WarehouseIcon,
 } from "lucide-react";
@@ -41,6 +42,11 @@ export function EmployeeSidebar({
 			title: "Mera Market Udhar",
 			url: "/employee/udhar",
 			icon: <IndianRupeeIcon />,
+		},
+		{
+			title: "My Visits & Nearby",
+			url: "/employee/visits",
+			icon: <MapPinIcon />,
 		},
 		{
 			title: "My Bills",

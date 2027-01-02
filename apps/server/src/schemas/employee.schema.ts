@@ -70,10 +70,18 @@ export const createEmployeeSchema = z
 		path: ["loginAccount"],
 	});
 
+export const assignedZoneInputSchema = z.object({
+	label: z.string().trim().max(80).optional(),
+	lat: z.number().finite().min(-90).max(90),
+	lng: z.number().finite().min(-180).max(180),
+	radiusKm: z.number().finite().min(0.5).max(100).default(7),
+});
+
 export const updateEmployeeSchema = z.object({
 	name: z.string().trim().min(2).optional(),
 	phone: z.string().trim().optional(),
 	userId: z.string().trim().min(1).nullable().optional(),
+	assignedZone: assignedZoneInputSchema.nullable().optional(),
 	isActive: z.boolean().optional(),
 });
 
@@ -102,4 +110,5 @@ export type UpdateEmployeeInput = z.infer<typeof updateEmployeeSchema>;
 export type AssignEmployeeWarehouseInput = z.infer<
 	typeof assignEmployeeWarehouseSchema
 >;
+export type AssignedZoneInput = z.infer<typeof assignedZoneInputSchema>;
 export type TransferEmployeeInput = z.infer<typeof transferEmployeeSchema>;

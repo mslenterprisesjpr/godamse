@@ -35,6 +35,12 @@ export const listCustomers = async (orgId: string, query: ListMasterQuery) => {
 		filter.isActive = true;
 	}
 
+	if (query.hasLocation === true) {
+		filter.location = { $exists: true };
+	} else if (query.hasLocation === false) {
+		filter.location = { $exists: false };
+	}
+
 	if (query.search) {
 		const pattern = new RegExp(escapeRegex(query.search), "iu");
 		filter.$or = [

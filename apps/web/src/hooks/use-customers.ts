@@ -2,15 +2,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
 	CreateCustomerPayload,
 	ListBalancesParams,
+	ListCustomersParams,
 	ListNearbyCustomersParams,
 	UpdateCustomerPayload,
 } from "@/services/customer.service";
 import { customerService } from "@/services/customer.service";
-import type { ListMasterParams } from "@/services/warehouse.service";
 
 export const customerQueryKeys = {
 	all: ["customers"] as const,
-	list: (params: ListMasterParams) =>
+	list: (params: ListCustomersParams) =>
 		[...customerQueryKeys.all, "list", params] as const,
 	balances: (params: ListBalancesParams) =>
 		[...customerQueryKeys.all, "balances", params] as const,
@@ -42,7 +42,10 @@ export const useParseLocationLink = () =>
 		mutationFn: (input: string) => customerService.parseLocationLink(input),
 	});
 
-export const useCustomers = (params: ListMasterParams = {}, enabled = true) =>
+export const useCustomers = (
+	params: ListCustomersParams = {},
+	enabled = true
+) =>
 	useQuery({
 		queryKey: customerQueryKeys.list(params),
 		queryFn: ({ signal }) => customerService.list(params, signal),
